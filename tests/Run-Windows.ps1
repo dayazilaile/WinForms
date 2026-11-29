@@ -10,19 +10,22 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Standalone application compilation failed' }
     $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
     if (-not (Test-Path -LiteralPath $compiler)) { $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
-    foreach ($name in @('StandaloneTests', 'StandaloneUiTests', 'AutomationStopTests')) {
-        $extra=@();if($name -eq 'StandaloneUiTests'){$extra=@('tests\AutomationActionsUiTests.cs')}
+    foreach ($name in @('StandaloneTests', 'StandaloneUiTests', 'AutomationStopTests', 'ApplicationTrafficTests')) {
+        $extra=@();if($name -eq 'StandaloneUiTests'){$extra=@('tests\AutomationActionsUiTests.cs','tests\ApplicationTrafficUiTests.cs')}
         & $compiler /nologo /langversion:5 /codepage:65001 "/out:build\$name.exe" /reference:build\WinForms-BAT.exe /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll "tests\$name.cs" @extra
         if ($LASTEXITCODE -ne 0) { throw ($name + ' compilation failed') }
     }
     $published = Join-Path ([IO.Path]::GetTempPath()) ('bat-published-' + [Guid]::NewGuid())
     New-Item -ItemType Directory -Path $published | Out-Null
     try {
-        Copy-Item WinForms-BAT.exe, build\StandaloneTests.exe, build\StandaloneUiTests.exe -Destination $published
+        Copy-Item WinForms-BAT.exe, build\StandaloneTests.exe, build\StandaloneUiTests.exe, build\ApplicationTrafficTests.exe -Destination $published
+        Copy-Item Scripts -Destination $published -Recurse -Force
         Push-Location $published
         try {
             & .\StandaloneTests.exe
             if ($LASTEXITCODE -ne 0) { throw 'Published EXE fails Windows automation tests' }
+            & .\ApplicationTrafficTests.exe
+            if ($LASTEXITCODE -ne 0) { throw 'Published EXE fails Windows native-traffic generation checks' }
             & .\StandaloneUiTests.exe
             if ($LASTEXITCODE -ne 0) { throw 'Published EXE fails Windows UI tests' }
         }
@@ -35,10 +38,14 @@ try {
     & .\build\AutomationStopTests.exe
     if ($LASTEXITCODE -ne 0) { throw 'Automation stop and rename tests failed' }
     & .\tests\Run-AutomationStop.ps1
+    & .\build\ApplicationTrafficTests.exe
+    if ($LASTEXITCODE -ne 0) { throw 'Application traffic tests failed' }
+    & .\tests\Run-ApplicationTraffic.ps1
     $clean = Join-Path ([IO.Path]::GetTempPath()) ('bat-standalone-ui-' + [Guid]::NewGuid())
     New-Item -ItemType Directory -Path $clean | Out-Null
     try {
         Copy-Item build\WinForms-BAT.exe, build\StandaloneUiTests.exe -Destination $clean
+        Copy-Item Scripts -Destination $clean -Recurse -Force
         Push-Location $clean
         try { & .\StandaloneUiTests.exe; if ($LASTEXITCODE -ne 0) { throw 'Standalone UI tests failed' } }
         finally { Pop-Location }
@@ -103,7 +110,7 @@ try {
     $stage = Join-Path $repo 'build\portable'
     New-Item -ItemType Directory -Path $stage -Force | Out-Null
     Copy-Item build\WinForms-BAT.exe, README.md, START_HERE.txt, Build_Only.bat, Build_And_Run.bat, SOURCE_PROVENANCE.json, BUILD_INFO.json, app.manifest, Check_Runtime.bat, Diagnose_Runtime.bat, release-policy.json -Destination $stage
-    Copy-Item src, tests, docs, examples, tools -Destination $stage -Recurse -Force
+    Copy-Item src, tests, docs, examples, tools, Scripts -Destination $stage -Recurse -Force
     $envStage=Join-Path $stage '环境准备'
     New-Item -ItemType Directory -Path (Join-Path $envStage 'Installers') -Force | Out-Null
     foreach($file in @('01_检测环境.bat','02_安装缺少组件.bat','Environment.cmd','README.md')){Copy-Item -LiteralPath (Join-Path (Join-Path $repo '环境准备') $file) -Destination (Join-Path $envStage $file)}
@@ -113,7 +120,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $stage 'BUILD_INFO.json'), ($windowsBuild | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))
     $rows = Get-ChildItem $stage -File -Recurse | Where-Object { $_.FullName -ne (Join-Path $stage 'SHA256SUMS.txt') } | Sort-Object FullName | ForEach-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + $_.FullName.Substring($stage.Length + 1).Replace('\', '/') }
     [IO.File]::WriteAllLines((Join-Path $stage 'SHA256SUMS.txt'), $rows, (New-Object Text.UTF8Encoding($false)))
-    Compress-Archive -Path (Join-Path $stage '*') -DestinationPath build\WinForms-BAT-v0.6.7-Windows.zip -Force
+    Compress-Archive -Path (Join-Path $stage '*') -DestinationPath build\WinForms-BAT-v0.6.8-Windows.zip -Force
     $global:LASTEXITCODE=0 # Negative fixtures above were explicitly checked.
     Write-Output 'Standalone Windows validation and package completed.'
 }

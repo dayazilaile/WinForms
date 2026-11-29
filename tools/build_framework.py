@@ -72,6 +72,11 @@ def main():
         target = output.parent / 'Scripts' / template.name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(template, target)
+    traffic = project / "Scripts" / "ApplicationTraffic.ps1"
+    if not traffic.is_file(): parser.error("Missing Scripts/ApplicationTraffic.ps1; extract the complete same-version package")
+    target_traffic = output.parent / "Scripts" / traffic.name
+    target_traffic.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(traffic, target_traffic)
     result = verify(output, refs)
     if result['reference_profile'].endswith('4.5'):
         result['reference_package_url'], result['reference_package_sha256'] = PACKAGE_URL, PACKAGE_SHA256
