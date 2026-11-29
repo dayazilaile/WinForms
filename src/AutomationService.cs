@@ -29,11 +29,15 @@ namespace WinForms
 
     public static partial class AutomationService
     {
-        public static readonly string[] Types = { "运行程序", "等待毫秒", "随机等待", "等待窗口", "激活窗口", "移动鼠标", "鼠标左击", "鼠标双击", "鼠标右击", "按键/组合键", "输入文字", "滚轮", "设置 DNS", "设置默认网关", "设置静态 IPv4", "随机设置 IPv4", "IP及DNS切换 DHCP", "删除指定路径文件", "清空当前用户回收站", "格式化指定卷", "如果文件存在", "如果网络可达", "如果系统版本", "否则", "结束条件", "重试开始", "重试结束", "运行程序并等待", "检查文件存在", "停止服务", "结束进程", "重命名文件", "重命名文件夹" };
+        public static readonly string[] Types = { "运行程序", "等待毫秒", "随机等待", "等待窗口", "激活窗口", "移动鼠标", "鼠标左击", "鼠标双击", "鼠标右击", "按键/组合键", "输入文字", "滚轮", "设置 DNS", "设置默认网关", "设置静态 IPv4", "随机设置 IPv4", "IP及DNS切换 DHCP", "删除指定路径文件", "清空当前用户回收站", "格式化指定卷", "如果文件存在", "如果网络可达", "如果系统版本", "否则", "结束条件", "重试开始", "重试结束", "运行程序并等待", "检查文件存在", "停止服务", "结束进程", "重命名文件", "重命名文件夹", "禁止应用联网", "恢复应用联网", "限制应用上传", "取消应用上传限速" };
         public static string Guide(string type)
         {
             switch(type)
             {
+                case "禁止应用联网": return "v0.6.8 待试用：选本地完整EXE路径，创建Windows防火墙入站/出站阻止规则（持久）。需要管理员及已启用的防火墙/BFE；不自动开启全局防护，不控制子进程EXE。";
+                case "恢复应用联网": return "v0.6.8 待试用：选原EXE路径，只移除本工具创建的该应用阻止规则，不修改其他安全策略；文件已删除时可填写原路径。";
+                case "限制应用上传": return "v0.6.8 待试用：选EXE，填写上传上限Mb/s（0.01–100000，最多两位小数）。Windows QoS临时策略，重启后失效；不限制下载，不是双向限速。缺组件/策略冲突时失败，不安装驱动。";
+                case "取消应用上传限速": return "v0.6.8 待试用：选原EXE路径，移除本工具的临时上传QoS策略。其他策略保持；重启已失效时仍需系统具备查询接口以核对。";
                 case "重命名文件": return "v0.6.7 待试用：选择完整文件路径，填写新文件名（含需要保留的扩展名）。只改同目录名称，不移动/覆盖；改变扩展名不转换文件格式。禁止系统/程序目录和链接，参数3留空。";
                 case "重命名文件夹": return "v0.6.7 待试用：选择文件夹，填写新名称，不填写路径。只改同目录名称，不移动/合并/覆盖；系统/标准用户目录、盘符根目录、链接和当前脚本父目录不允许，参数3留空。";
                 case "停止服务": return "v0.6.7 待试用：点“选择服务”读取本机列表并自动填写内部名称；等待秒数默认30，范围1–120。只停止该服务，不改启动类型、不连带停止依赖服务。权限不足/不接受停止会失败，关键系统及Windows防护服务不支持。";
@@ -502,6 +506,7 @@ function Invoke-ITBoundedCheck([string]$label, [scriptblock]$test, [int]$seconds
             StringBuilder b = new StringBuilder();
             b.AppendLine("$ErrorActionPreference='Stop'");
             b.AppendLine("$script:itAbortWorkflow=$false");
+            if(steps.Exists(delegate(AutoStep x){return ApplicationTrafficService.IsAction(x.Type);}))b.AppendLine(ApplicationTrafficService.LoadHelper());
             if(steps.Exists(delegate(AutoStep x){return x.Type=="重命名文件"||x.Type=="重命名文件夹";}))b.AppendLine(RenameActionHelper);
             if(steps.Exists(delegate(AutoStep x){return x.Type=="停止服务"||x.Type=="结束进程";}))b.AppendLine(StopActionHelper);
             if(steps.Exists(delegate(AutoStep x){return AutomationBlockService.IsCondition(x.Type)||x.Type=="等待窗口";})) b.AppendLine(BoundedCheckHelper);
@@ -541,7 +546,7 @@ function Invoke-ITBoundedCheck([string]$label, [scriptblock]$test, [int]$seconds
                 b.AppendLine("Assert-Admin");
                 b.AppendLine("foreach($itRequired in @('Get-NetAdapter','Get-NetIPInterface','Get-NetIPAddress','Get-NetIPConfiguration','Get-NetRoute','Get-NetNeighbor')){if(-not (Get-Command $itRequired -ErrorAction SilentlyContinue)){throw ('当前系统缺少 '+$itRequired+'；该网络自动化动作需要 Windows 8 / Server 2012 或更新系统。Win7/2008 R2 可使用工具箱的手动 IPv4 配置。')}}");
             }
-            if(hasNetwork)b.AppendLine(NetworkAuditHelper);
+            if(hasNetwork||steps.Exists(delegate(AutoStep x){return ApplicationTrafficService.IsAction(x.Type);}))b.AppendLine(NetworkAuditHelper);
             if(steps.Exists(delegate(AutoStep x){return x.Type=="随机设置 IPv4";}))b.AppendLine(RandomIpv4Helper);
             if (HasFormatStep(steps))
             {
@@ -603,10 +608,11 @@ function Invoke-ITBoundedCheck([string]$label, [scriptblock]$test, [int]$seconds
                 b.AppendLine("Write-Host " + P("步骤 " + (i+1) + "/" + steps.Count + " - " + s.Type));
                 if (diagnostic && (s.Type == "按键/组合键" || s.Type == "输入文字" || s.Type == "移动鼠标" || s.Type == "鼠标左击" || s.Type == "鼠标双击" || s.Type == "鼠标右击"))
                     b.AppendLine("[ITAutomationDiag]::FocusInfo()");
-                bool auditNetwork=s.Type=="设置 DNS"||s.Type=="设置默认网关"||s.Type=="设置静态 IPv4"||s.Type=="随机设置 IPv4"||s.Type=="IP及DNS切换 DHCP";
-                if(auditNetwork)b.AppendLine("$script:itNetworkLogOperation="+P(s.Type)+"; $script:itNetworkLogId=[guid]::NewGuid().ToString('N'); $script:itNetworkClock=[Diagnostics.Stopwatch]::StartNew(); Write-ITNetworkAudit '开始' '执行中' "+P("网卡选择="+s.A+";参数2="+s.B+";参数3="+s.C+";配置前网卡信息见本行")+"; try {");
+                bool auditNetwork=ApplicationTrafficService.IsAction(s.Type)||s.Type=="设置 DNS"||s.Type=="设置默认网关"||s.Type=="设置静态 IPv4"||s.Type=="随机设置 IPv4"||s.Type=="IP及DNS切换 DHCP";
+                if(auditNetwork)b.AppendLine("$script:itNetworkLogOperation="+P(s.Type)+"; $script:itNetworkLogId=[guid]::NewGuid().ToString('N'); $script:itNetworkClock=[Diagnostics.Stopwatch]::StartNew(); Write-ITNetworkAudit '开始' '执行中' "+P(ApplicationTrafficService.IsAction(s.Type)?"应用EXE="+s.A+";上传上限Mb/s="+s.B:"网卡选择="+s.A+";参数2="+s.B+";参数3="+s.C+";配置前网卡信息见本行")+"; try {");
                 switch(s.Type)
                 {
+                    case "禁止应用联网":case "恢复应用联网":case "限制应用上传":case "取消应用上传限速":b.AppendLine("$itAppTrafficResult = "+ApplicationTrafficService.Call(s.Type,s.A,s.B)+"; Write-Host $itAppTrafficResult");break;
                     case "重命名文件":case "重命名文件夹":b.AppendLine("Invoke-ITRenameItem "+P(CheckRenamePath(s.A))+" "+P(CheckRenameName(s.B))+" "+(s.Type=="重命名文件夹"?"$true":"$false"));break;
                     case "停止服务":b.AppendLine("Invoke-ITStopService "+P(CheckStopServiceName(s.A))+" "+StopActionTimeout(s.B,30));break;
                     case "结束进程":b.AppendLine("Invoke-ITEndProcess "+P(CheckEndProcessName(s.A))+" "+P(CheckProcessEndMode(s.B))+" "+StopActionTimeout(s.C,15));break;
@@ -733,7 +739,8 @@ function Invoke-ITBoundedCheck([string]$label, [scriptblock]$test, [int]$seconds
                         b.AppendLine("[" + apiClass + "]::Mouse(2048," + (count*120) + ")"); break;
                     default: throw new ArgumentException("未知步骤："+s.Type);
                 }
-                if(auditNetwork)b.AppendLine("Write-ITNetworkAudit '结束' "+P(s.Type=="随机设置 IPv4"?"10秒观察通过":s.Type=="设置静态 IPv4"?"静态IPv4已核对":"命令执行结束")+" '配置后网卡信息见本行；不将命令结束等同于业务成功'; } catch { $itNetworkError=$_; try {Write-ITNetworkAudit '结束' '失败或未完成' $itNetworkError.Exception.Message}catch{Write-Warning $_.Exception.Message}; throw $itNetworkError }");
+                if(ApplicationTrafficService.IsAction(s.Type))b.AppendLine("Write-ITNetworkAudit '结束' '规则配置已核对，未实测流量' $itAppTrafficResult; } catch { $itNetworkError=$_; try {Write-ITNetworkAudit '结束' '失败或未完成' $itNetworkError.Exception.Message}catch{Write-Warning $_.Exception.Message}; throw $itNetworkError }");
+                else if(auditNetwork)b.AppendLine("Write-ITNetworkAudit '结束' "+P(s.Type=="随机设置 IPv4"?"10秒观察通过":s.Type=="设置静态 IPv4"?"静态IPv4已核对":"命令执行结束")+" '配置后网卡信息见本行；不将命令结束等同于业务成功'; } catch { $itNetworkError=$_; try {Write-ITNetworkAudit '结束' '失败或未完成' $itNetworkError.Exception.Message}catch{Write-Warning $_.Exception.Message}; throw $itNetworkError }");
             }
             b.AppendLine("Write-Host 'All steps complete.'");
             b.AppendLine("} catch { Write-Host ('FAILED: ' + $_.Exception.Message) -ForegroundColor Red; throw }");

@@ -33,10 +33,15 @@ if not exist "Scripts\SoftwareCleanup.ps1" (
  if /I not "%~1"=="--no-pause" pause
  exit /b 4
 )
+if not exist "Scripts\ApplicationTraffic.ps1" (
+ echo [ERROR] Missing Scripts\ApplicationTraffic.ps1. Extract the complete same-version package.
+ if /I not "%~1"=="--no-pause" pause
+ exit /b 4
+)
 if not exist "build" mkdir "build"
 if not exist "build\Database" mkdir "build\Database"
 echo.
-echo ===== WinForms V0.6.7 =====
+echo ===== WinForms V0.6.8 =====
 echo Compiler: "%CSC%"
 pushd "src"
 "%CSC%" /nologo /win32manifest:"%~dp0app.manifest" /target:winexe /platform:anycpu /optimize+ /codepage:65001 /out:"%~dp0build\WinForms.exe" /reference:System.dll /reference:System.Core.dll /reference:System.ServiceProcess.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll /reference:Microsoft.CSharp.dll /reference:System.Xml.dll *.cs
@@ -63,6 +68,12 @@ if errorlevel 1 (
  exit /b 5
 )
 REM Source Database is the distribution baseline; never overwrite user edits in build\Database.
+copy /Y "Scripts\ApplicationTraffic.ps1" "build\Scripts\ApplicationTraffic.ps1" >nul
+if errorlevel 1 (
+ echo [ERROR] Could not deploy Scripts\ApplicationTraffic.ps1. Build package is incomplete.
+ if /I not "%~1"=="--no-pause" pause
+ exit /b 4
+)
 if not exist "build\Database\hardware_models.tsv" copy /Y "Database\hardware_models.tsv" "build\Database\hardware_models.tsv" >nul
 if not exist "build\Database\hardware_models_v039.tsv" copy /Y "Database\hardware_models_v039.tsv" "build\Database\hardware_models_v039.tsv" >nul
 if not exist "build\Database\bugcheck_codes.tsv" copy /Y "Database\bugcheck_codes.tsv" "build\Database\bugcheck_codes.tsv" >nul

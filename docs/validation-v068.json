@@ -1,0 +1,82 @@
+{
+  "version": "0.6.8",
+  "scope": "Windows-only native per-EXE firewall block/restore and temporary upload QoS, trial toolbox page plus both BAT engines. No added software or driver.",
+  "toolkit_checks": {
+    "FeatureTests": 111,
+    "NetworkToolsTests": 37,
+    "WorkspaceTests": 49,
+    "TrialTests": 36,
+    "DesktopTests": 132,
+    "StudentWakeTests": 122,
+    "OptimizationTests": 58,
+    "AutomationStopTests": 55,
+    "ApplicationTrafficTests": 37,
+    "NavigationUiTests": 278
+  },
+  "toolkit_csharp_ui_total": 915,
+  "new_script_mock_checks_per_package": 51,
+  "standalone": {
+    "version": "0.6.8-BAT",
+    "feature": 98,
+    "stop_rename": 55,
+    "application_traffic": 37,
+    "ui": 58,
+    "metadata": 4,
+    "total": 252,
+    "shared_code_template_files": 19
+  },
+  "reference_profile": "Official Microsoft .NET Framework 4.5 references",
+  "unchanged_from": "v0.6.7",
+  "unchanged_sources_sha256": {
+    "src/DefaultAppsService.cs": "78bcb9b861de2acb15bd365751874db5a0073568984993ebb0f6cb789cc4406f",
+    "src/MainForm.DefaultApps.cs": "dda356e35475ce4ecd0a677a9a3a9ab63dadbad88eafb4ae0b45eb6e86481960",
+    "src/SoftwareCleanupScriptService.cs": "7f8a9aeb8950dbd2b58a6aa9ba455a686486230554dd5f4bdc1fae1bc8955de1",
+    "src/MainForm.SoftwareBaseline.cs": "093fcac26b7f4f692ff770c2ee53210c13988d7412d739fd4dca9d72399aba92",
+    "Scripts/SoftwareCleanup.ps1": "7f932b9900aacf31f092e98f51b5db6be433dfa4731923f5b5b342424d9c95f4",
+    "src/StudentWakeService.cs": "566692b1f1ac5460f79d0def81ab7bfbc07667de5d4428d996ecdd9a28b95845",
+    "src/StudentPowerService.cs": "ebf4669723ad691fdf36f34a9606bf732b6b9ae441d1421067c543c045d5a0c9",
+    "src/CrossRoomWakeService.cs": "4a00ed3598a674ef4ec8f384f8d479e497440da053e90b62d86f0ffbbcbd09b4",
+    "src/MainForm.CrossRoomWake.cs": "7a8ed7b006eb9d71b13cb9f811c09889f164173e9e2719817f975d4c130a347b",
+    "src/MainForm.AutomationBranches.cs": "81b8c1ca97f05857fad73a417ab0a2da43a2b90fd3af2d30f20c8945cf4a5367",
+    "src/SecurityDiagnostics.cs": "46d366552ff727e4886af0cbd1f8fc3c718aeae81270810918baa393d8f9036c",
+    "src/BatScriptPackage.cs": "8c094ead0672f0d7f53bc31484f83180c3484189bb496699b9d83421aabb57a8",
+    "src/OptimizationService.cs": "dfd3976563b5602304a4b2d38b86e24552cbb3e3e2cd0c7da05263edf5ab4969",
+    "src/OptimizationRegistry.cs": "005184947a47b255c235dbd7238ca7ba9887bb1a42ffe63a6abf621720d1da8f",
+    "src/OptimizationPower.cs": "e7efea6b7ba44c2eb653f463aea3a750c9b7754087e545a31fc60c64bd6d05d5",
+    "src/OptimizationWindowsBackend.cs": "5741e56dd52a08594d37853bcb5f729e741aa6e938827e18112398da106b4566",
+    "src/OptimizationFolders.cs": "f8f3dacf0635783beead15fa6be2a40ec0df64d7975b6f9ebecc55f83d0c25e8",
+    "src/OptimizationMaintenance.cs": "0934ec85a6a4a5f0f1d5c295dcdaa13c476f192b1328662fe369abb3115a3ab3",
+    "src/MainForm.Optimization.cs": "d5ebd295355d1888a3af9dc0f8963f68c2c06479361a584d45851a527331c1c0"
+  },
+  "verified": [
+    "C# input validation, exact EXE path and literal quoting, bounded Mb/s-to-bit/s conversion, both engine exports and workflow roundtrip.",
+    "Pinned external template checksum rejects tampering before generation/execution. Unrelated workflows omit the template.",
+    "Unknown imported actions, including unsupported bidirectional shaping, fail rather than silently skip. Network mutations refuse retry blocks.",
+    "Exact generated helper/engines/direct UI script parse; helper definitions alone make no system changes.",
+    "Mock firewall creates two exact application block directions, validates ownership/casing, stays idempotent, preserves foreign rules, refuses duplicate/disabled/overridden state and reports failed rollback.",
+    "Mock QoS readback/temporary lifecycle, overlap refusal, same-name ownership, explicit upload boundary, failed update restores old value, failed create rollback, scoped cancel.",
+    "Public dispatcher executes mocked actions under an actual harmless named mutex and releases it for the next action. Privilege refusal prevents any mutation.",
+    "Main UI and standalone editor use EXE pickers, label upload-only/reboot expiry, preserve validated fields, reject bad rate, cancel without command, and do not start a process on opening.",
+    "Main UI command is visible/plain text and writes reports under software Logs; exported actions use existing portable device identity network audit.",
+    "Archived manifests and shared hashes checked before push; frozen Server tag retained."
+  ],
+  "not_verified": [
+    "Native Windows firewall COM behavior or actual network traffic interception.",
+    "Windows QoS module/Psched/adapter enforcement, actual TCP/UDP/IPv4/IPv6 throughput and policy behavior across versions.",
+    "Real user-machine permissions, organization policy and component damage.",
+    "Firewalls/antivirus/SmartScreen detection verdicts; this is not malware-scanner certification.",
+    "GitHub Windows CI outcome and frozen Server runtime."
+  ],
+  "feature_boundaries": [
+    "No per-application download/bidirectional speed limiting using this native-only implementation.",
+    "Firewall rules persist; upload policy is ActiveStore only and expires after reboot.",
+    "Missing/disabled firewall or QoS refuses the applicable operation; no auto-install/enable/global security change.",
+    "Rule creation/active-store readback is not proof of measured traffic effect.",
+    "Full local EXE path; helpers/proxy processes/other EXEs must be controlled separately.",
+    "New UI execution uses explicit visible PowerShell, no encoded command/policy bypass. General BAT wrapper remains unchanged and still has its existing encoded payload/options.",
+    "Software/BAT Logs only, no AppData/TEMP logging fallback.",
+    "Scripts/ApplicationTraffic.ps1 is now a mandatory matching-version companion for generation; exported BAT stays one file."
+  ],
+  "frozen_server_tag": "v0.5.20-Server",
+  "frozen_server_commit": "b8d6e8545eeb2829288cd9c9dfd4b91edb3b24eb"
+}

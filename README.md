@@ -1,6 +1,20 @@
-# WinForms V0.6.7
+# WinForms V0.6.8
 
 WinForms 是面向 Windows 7 SP1、Windows 10/11 的运维项目，提供系统与硬件信息、网络诊断、机房管理、软件清单与 BAT 自动化等功能。
+
+## V0.6.8 应用联网与上传限速
+
+新增 **新增 · 待试用 → 应用联网与上传限速**，可选EXE检测原生组件、禁止/恢复联网、设置/取消临时上传上限，也能生成单BAT。BAT自动化新增同名四个动作，独立版同步。**只用Windows自带组件，不额外安装；不提供下载/双向限速。**
+
+禁网需要可用且已启用的Windows防火墙；QoS仅限制上传，重启后失效。缺组件、权限、规则冲突或读回不符会报告未完成，不自动改全局防护。恢复只移除本工具的该应用规则。模板明文放在Scripts并校验完整性，界面明确执行后才启动可见PowerShell；安全软件判定仍需实测。
+
+升级时完整保留 **EXE旁的Scripts文件夹**；两个包自编译会复制模板到build/Scripts。数据/日志仍在软件或脚本目录。详见 [使用说明](docs/应用联网与上传限速.md) 和 [验证记录](docs/validation-v068.json)。
+
+下载：[v0.6.8完整工具箱](https://github.com/dayazilaile/WinForms/archive/refs/tags/v0.6.8.zip) · [v0.6.8-BAT独立包](https://github.com/dayazilaile/WinForms/archive/refs/tags/v0.6.8-BAT.zip)。19份共用源码/模板逐字节一致；Server冻结版不改。
+
+本版工具箱915项功能/界面检查、独立包252项功能/界面/元数据检查通过；两个包另各51项脚本模拟检查通过。以上不代替Windows流量和安全软件实测。
+
+![应用网络页面（模拟结果）](docs/application-traffic-v068.png)
 
 ## V0.6.7 BAT新增动作
 

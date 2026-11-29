@@ -45,3 +45,6 @@ done
 
 "${mono[@]}" "$MONO_PATH/mcs.exe" -out:"$repo/build/AutomationStopTests.exe" -r:"$repo/build/WinForms.exe" -r:System.Core.dll "$repo/tests/AutomationStopTests.cs"
 "${mono[@]}" "$repo/build/AutomationStopTests.exe"
+
+"${mono[@]}" "$MONO_PATH/mcs.exe" -out:"$repo/build/ApplicationTrafficTests.exe" -r:"$repo/build/WinForms.exe" -r:System.Core.dll "$repo/tests/ApplicationTrafficTests.cs"
+"${mono[@]}" "$repo/build/ApplicationTrafficTests.exe"
