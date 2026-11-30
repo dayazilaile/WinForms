@@ -115,7 +115,7 @@ function Get-ITTrafficStatus([string]$path) {
  return $lines -join [Environment]::NewLine
 }
 function Invoke-ITAppTraffic([string]$operation,[string]$value,[UInt64]$bits=0) {
- $allowed=@('检测应用网络组件','禁止应用联网','恢复应用联网','限制应用上传','取消应用上传限速')
+ $allowed=@('WFP禁止应用联网','WFP恢复应用联网','检测应用网络组件','禁止应用联网','恢复应用联网','限制应用上传','取消应用上传限速')
  if($operation -notin $allowed){throw '未知应用网络操作'}
  $path='';if(-not [string]::IsNullOrWhiteSpace($value)){$path=Get-ITTrafficPath $value}
  if($operation -eq '检测应用网络组件'){return Get-ITTrafficStatus $path}
@@ -124,6 +124,8 @@ function Invoke-ITAppTraffic([string]$operation,[string]$value,[UInt64]$bits=0) 
  $mutex=Get-ITTrafficLock (Get-ITTrafficKey $path);$held=$false
  try{try{$held=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$held=$true};if(-not $held){throw '同一应用正在执行网络设置，请稍后重试'}
   switch($operation){
+   'WFP禁止应用联网'{Initialize-ITWfp;return [WinForms.WfpNativeApi]::Apply($path,$false)}
+   'WFP恢复应用联网'{Initialize-ITWfp;return [WinForms.WfpNativeApi]::Apply($path,$true)}
    '禁止应用联网'{return Invoke-ITTrafficBlock $path $false}
    '恢复应用联网'{return Invoke-ITTrafficBlock $path $true}
    '限制应用上传'{return Invoke-ITTrafficLimit $path $bits $false}

@@ -35,7 +35,7 @@ if not exist "Scripts\ApplicationTraffic.ps1" (
 )
 if not exist "build" mkdir "build"
 echo.
-echo ===== WinForms BAT Automation Standalone v0.6.8-BAT =====
+echo ===== WinForms BAT Automation Standalone v0.6.9-BAT =====
 echo Compiler: "%CSC%"
 pushd "src"
 "%CSC%" /nologo /langversion:5 /win32manifest:"%~dp0app.manifest" /target:winexe /platform:anycpu /optimize+ /codepage:65001 /out:"%~dp0build\WinForms-BAT.exe" /reference:System.dll /reference:System.Core.dll /reference:System.ServiceProcess.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:Microsoft.CSharp.dll /reference:System.Xml.dll *.cs
@@ -54,6 +54,8 @@ if not exist "build\WinForms-BAT.exe" (
  exit /b 3
 )
 if not exist "build\Scripts" mkdir "build\Scripts"
+copy /Y "src\ApplicationWfp.cs" "build\Scripts\ApplicationWfp.cs" >nul
+if errorlevel 1 exit /b 4
 copy /Y "Scripts\ApplicationTraffic.ps1" "build\Scripts\ApplicationTraffic.ps1" >nul
 if errorlevel 1 (
  echo [ERROR] Could not deploy ApplicationTraffic.ps1.

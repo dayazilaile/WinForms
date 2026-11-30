@@ -9,8 +9,12 @@ namespace WinForms
     public static class ApplicationTrafficService
     {
         public const string Status="检测应用网络组件",Block="禁止应用联网",Unblock="恢复应用联网",Limit="限制应用上传",Unlimit="取消应用上传限速";
-        public static readonly string[] Actions={Block,Unblock,Limit,Unlimit};
-        private const string TemplateHash="8af09e8ee8cdc32ef4cfee1364e87d454fcc86a13888f896780fa1f00d62e0ab";
+        public const string WfpStatus="检测WFP组件与过滤器";
+        public const string WfpBlock="WFP禁止应用联网",WfpUnblock="WFP恢复应用联网";
+        public static readonly string[] Actions={WfpBlock,WfpUnblock,Block,Unblock,Limit,Unlimit};
+        private const string WfpSourceHash="bb181b75e436ce67ba2006780956a3b15e22c4299a7362533de069a82fca4afb";
+        public static bool IsWfp(string action){return action==WfpBlock||action==WfpUnblock;}
+        private const string TemplateHash="a6cdeb375676366f42b7ba2c116e119ecc19e263607c630a5690f4af937219f2";
         public static bool IsAction(string type){return Array.IndexOf(Actions,type)>=0;}
         public static string PathValue(string input)
         {
@@ -26,12 +30,21 @@ namespace WinForms
         {
             if(!IsAction(step.Type))return;PathValue(step.A);if(step.Type==Limit)RateBits(step.B);else if(!String.IsNullOrWhiteSpace(step.B))throw new ArgumentException("此动作只填写EXE路径，参数2留空。");if(!String.IsNullOrWhiteSpace(step.C))throw new ArgumentException("应用网络动作参数3留空；系统不支持下载/双向限速。");
         }
-        public static string LoadHelper()
+        public static string LoadWfpSource()
+        {
+            string path=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Scripts","ApplicationWfp.cs");byte[] data=File.ReadAllBytes(path);
+            using(var hash=SHA256.Create())if(data.Length>100000||BitConverter.ToString(hash.ComputeHash(data)).Replace("-","").ToLowerInvariant()!=WfpSourceHash)throw new InvalidDataException("WFP源码模板与当前程序不匹配，请完整解压同版软件。");
+            return System.Text.Encoding.UTF8.GetString(data).TrimStart('\ufeff');
+        }
+        public static string LoadHelper(){return LoadHelper(false);}
+        public static string LoadHelper(bool includeWfp)
         {
             string path=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Scripts","ApplicationTraffic.ps1");
             byte[] data=File.ReadAllBytes(path);if(data.Length>65000)throw new InvalidDataException("应用网络脚本文件过大。");
             using(var hash=SHA256.Create())if(BitConverter.ToString(hash.ComputeHash(data)).Replace("-","").ToLowerInvariant()!=TemplateHash)throw new InvalidDataException("应用网络脚本与当前版本不一致，请完整解压同版软件。");
-            return System.Text.Encoding.UTF8.GetString(data).TrimStart('\ufeff');
+            string helper=System.Text.Encoding.UTF8.GetString(data).TrimStart('\ufeff');
+            if(includeWfp)helper+="\r\nfunction Initialize-ITWfp { if(-not ('WinForms.WfpNativeApi' -as [type])) { Add-Type -TypeDefinition @'\r\n"+LoadWfpSource()+"\r\n'@ -ReferencedAssemblies @('System.dll','System.Core.dll','System.ServiceProcess.dll') -ErrorAction Stop } }\r\n";
+            return helper;
         }
         public static string Call(string operation,string path,string rate)
         {
@@ -46,12 +59,12 @@ namespace WinForms
         {
             string call=ApplicationTrafficService.Call(operation,path,rate);
             string qroot=PowerShellService.Quote(System.IO.Path.Combine(root,"WinForms-traffic-command")),qresult=PowerShellService.Quote(resultFile),qop=PowerShellService.Quote(operation);
-            return "$ErrorActionPreference='Stop'\r\n$env:IT_TOOLKIT_BAT="+qroot+"\r\n"+NetworkAuditHelper+"\r\n"+ApplicationTrafficService.LoadHelper()+
+            return "$ErrorActionPreference='Stop'\r\n$env:IT_TOOLKIT_BAT="+qroot+"\r\n"+NetworkAuditHelper+"\r\n"+ApplicationTrafficService.LoadHelper(ApplicationTrafficService.IsWfp(operation))+
                 "\r\n$script:itNetworkLogOperation="+qop+"; $script:itNetworkLogId=[guid]::NewGuid().ToString('N'); $script:itNetworkClock=[Diagnostics.Stopwatch]::StartNew(); $exitCode=1; $report='未确认操作结果'; try { Write-ITNetworkAudit '开始' '执行中' "+PowerShellService.Quote("应用="+path+"；上传上限Mb/s="+rate)+"; $report=("+call+"); Write-ITNetworkAudit '结束' '查询/规则配置已返回' $report; $report='[查询/规则配置已返回，不代表流量实测] '+$report; $exitCode=0 } catch { $report='[失败或未确认] '+$_.Exception.Message; try {Write-ITNetworkAudit '结束' '失败或未完成' $report} catch {$report+='；日志写入失败：'+$_.Exception.Message} }; try {[IO.File]::WriteAllText("+qresult+",[string]$report,(New-Object Text.UTF8Encoding($false)))} catch {Write-Error $_;exit 1}; Write-Host $report; exit $exitCode";
         }
         public static string ApplicationTrafficScript(string operation,string path,string rate)
         {
-            return "$ErrorActionPreference='Stop'\r\n"+ApplicationTrafficService.LoadHelper()+"\r\n"+ApplicationTrafficService.Call(operation,path,rate);
+            return "$ErrorActionPreference='Stop'\r\n"+ApplicationTrafficService.LoadHelper(ApplicationTrafficService.IsWfp(operation))+"\r\n"+ApplicationTrafficService.Call(operation,path,rate);
         }
     }
 }

@@ -77,6 +77,7 @@ def main():
     target_traffic = output.parent / "Scripts" / traffic.name
     target_traffic.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(traffic, target_traffic)
+    shutil.copyfile(project / "src" / "ApplicationWfp.cs", output.parent / "Scripts" / "ApplicationWfp.cs")
     result = verify(output, refs)
     if result['reference_profile'].endswith('4.5'):
         result['reference_package_url'], result['reference_package_sha256'] = PACKAGE_URL, PACKAGE_SHA256

@@ -29,11 +29,13 @@ namespace WinForms
 
     public static partial class AutomationService
     {
-        public static readonly string[] Types = { "运行程序", "等待毫秒", "随机等待", "等待窗口", "激活窗口", "移动鼠标", "鼠标左击", "鼠标双击", "鼠标右击", "按键/组合键", "输入文字", "滚轮", "设置 DNS", "设置默认网关", "设置静态 IPv4", "随机设置 IPv4", "IP及DNS切换 DHCP", "删除指定路径文件", "清空当前用户回收站", "格式化指定卷", "如果文件存在", "如果网络可达", "如果系统版本", "否则", "结束条件", "重试开始", "重试结束", "运行程序并等待", "检查文件存在", "停止服务", "结束进程", "重命名文件", "重命名文件夹", "禁止应用联网", "恢复应用联网", "限制应用上传", "取消应用上传限速" };
+        public static readonly string[] Types = { "运行程序", "等待毫秒", "随机等待", "等待窗口", "激活窗口", "移动鼠标", "鼠标左击", "鼠标双击", "鼠标右击", "按键/组合键", "输入文字", "滚轮", "设置 DNS", "设置默认网关", "设置静态 IPv4", "随机设置 IPv4", "IP及DNS切换 DHCP", "删除指定路径文件", "清空当前用户回收站", "格式化指定卷", "如果文件存在", "如果网络可达", "如果系统版本", "否则", "结束条件", "重试开始", "重试结束", "运行程序并等待", "检查文件存在", "停止服务", "结束进程", "重命名文件", "重命名文件夹", "禁止应用联网", "恢复应用联网", "限制应用上传", "取消应用上传限速", "WFP禁止应用联网", "WFP恢复应用联网" };
         public static string Guide(string type)
         {
             switch(type)
             {
+                case "WFP禁止应用联网": return "v0.6.9 待试用：选EXE完整路径，使用系统WFP/BFE创建入站/出站IPv4/IPv6持久阻止过滤器。需要管理员，不开启Windows防火墙，不安装驱动；已有连接建议重启应用核对，未保证与安全软件共存。";
+                case "WFP恢复应用联网": return "v0.6.9 待试用：填原EXE完整路径，只删除本工具该路径的四层WFP过滤器；文件已删仍可恢复。不删除旧Windows防火墙规则、其他软件规则或共享Provider/SubLayer。";
                 case "禁止应用联网": return "v0.6.8 待试用：选本地完整EXE路径，创建Windows防火墙入站/出站阻止规则（持久）。需要管理员及已启用的防火墙/BFE；不自动开启全局防护，不控制子进程EXE。";
                 case "恢复应用联网": return "v0.6.8 待试用：选原EXE路径，只移除本工具创建的该应用阻止规则，不修改其他安全策略；文件已删除时可填写原路径。";
                 case "限制应用上传": return "v0.6.8 待试用：选EXE，填写上传上限Mb/s（0.01–100000，最多两位小数）。Windows QoS临时策略，重启后失效；不限制下载，不是双向限速。缺组件/策略冲突时失败，不安装驱动。";
@@ -506,7 +508,7 @@ function Invoke-ITBoundedCheck([string]$label, [scriptblock]$test, [int]$seconds
             StringBuilder b = new StringBuilder();
             b.AppendLine("$ErrorActionPreference='Stop'");
             b.AppendLine("$script:itAbortWorkflow=$false");
-            if(steps.Exists(delegate(AutoStep x){return ApplicationTrafficService.IsAction(x.Type);}))b.AppendLine(ApplicationTrafficService.LoadHelper());
+            if(steps.Exists(delegate(AutoStep x){return ApplicationTrafficService.IsAction(x.Type);}))b.AppendLine(ApplicationTrafficService.LoadHelper(steps.Exists(delegate(AutoStep x){return ApplicationTrafficService.IsWfp(x.Type);})) );
             if(steps.Exists(delegate(AutoStep x){return x.Type=="重命名文件"||x.Type=="重命名文件夹";}))b.AppendLine(RenameActionHelper);
             if(steps.Exists(delegate(AutoStep x){return x.Type=="停止服务"||x.Type=="结束进程";}))b.AppendLine(StopActionHelper);
             if(steps.Exists(delegate(AutoStep x){return AutomationBlockService.IsCondition(x.Type)||x.Type=="等待窗口";})) b.AppendLine(BoundedCheckHelper);
@@ -612,7 +614,7 @@ function Invoke-ITBoundedCheck([string]$label, [scriptblock]$test, [int]$seconds
                 if(auditNetwork)b.AppendLine("$script:itNetworkLogOperation="+P(s.Type)+"; $script:itNetworkLogId=[guid]::NewGuid().ToString('N'); $script:itNetworkClock=[Diagnostics.Stopwatch]::StartNew(); Write-ITNetworkAudit '开始' '执行中' "+P(ApplicationTrafficService.IsAction(s.Type)?"应用EXE="+s.A+";上传上限Mb/s="+s.B:"网卡选择="+s.A+";参数2="+s.B+";参数3="+s.C+";配置前网卡信息见本行")+"; try {");
                 switch(s.Type)
                 {
-                    case "禁止应用联网":case "恢复应用联网":case "限制应用上传":case "取消应用上传限速":b.AppendLine("$itAppTrafficResult = "+ApplicationTrafficService.Call(s.Type,s.A,s.B)+"; Write-Host $itAppTrafficResult");break;
+                    case "WFP禁止应用联网":case "WFP恢复应用联网":case "禁止应用联网":case "恢复应用联网":case "限制应用上传":case "取消应用上传限速":b.AppendLine("$itAppTrafficResult = "+ApplicationTrafficService.Call(s.Type,s.A,s.B)+"; Write-Host $itAppTrafficResult");break;
                     case "重命名文件":case "重命名文件夹":b.AppendLine("Invoke-ITRenameItem "+P(CheckRenamePath(s.A))+" "+P(CheckRenameName(s.B))+" "+(s.Type=="重命名文件夹"?"$true":"$false"));break;
                     case "停止服务":b.AppendLine("Invoke-ITStopService "+P(CheckStopServiceName(s.A))+" "+StopActionTimeout(s.B,30));break;
                     case "结束进程":b.AppendLine("Invoke-ITEndProcess "+P(CheckEndProcessName(s.A))+" "+P(CheckProcessEndMode(s.B))+" "+StopActionTimeout(s.C,15));break;
