@@ -49,6 +49,13 @@ try {
     & .\build\ApplicationTrafficTests.exe
     if ($LASTEXITCODE -ne 0) { throw 'Application traffic tests failed' }
     & .\tests\Run-ApplicationTraffic.ps1
+    foreach($platform in @('anycpu','x86')) {
+        & $compiler /nologo /codepage:65001 /platform:$platform /out:build\ApplicationWfpTests.exe /reference:build\WinForms.exe /reference:System.Core.dll tests\ApplicationWfpTests.cs
+        if ($LASTEXITCODE -ne 0) { throw 'WFP test compilation failed' }
+        & .\build\ApplicationWfpTests.exe
+        if ($LASTEXITCODE -ne 0) { throw ('WFP mock/layout checks failed: '+$platform) }
+    }
+    & .\tests\Run-ApplicationWfp.ps1
     & $compiler /nologo /codepage:65001 /out:build\NavigationUiTests.exe /reference:build\WinForms.exe /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll tests\NavigationUiTests.cs tests\AutomationActionsUiTests.cs tests\ApplicationTrafficUiTests.cs
     if ($LASTEXITCODE -ne 0) { throw 'UI test compilation failed' }
     & .\build\NavigationUiTests.exe

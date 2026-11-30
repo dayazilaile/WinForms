@@ -11,7 +11,7 @@ class ApplicationTrafficTests
     static void Reject(Action action,string message){try{action();}catch(ArgumentException){Check(true,message);return;}throw new Exception("Expected rejection: "+message);}
     static AutoStep Step(string type,string a="D:\\Programs\\Demo.exe",string b="",string c=""){return new AutoStep{Type=type,A=a,B=b,C=c};}
     static int Main(){try{
-        Check(ApplicationTrafficService.Actions.Length==4&&ApplicationTrafficService.Actions.All(x=>AutomationService.Types.Contains(x)),"All four native application traffic actions are exposed in both engines");
+        Check(ApplicationTrafficService.Actions.Length==6&&ApplicationTrafficService.Actions.All(x=>AutomationService.Types.Contains(x)),"All native application traffic actions are exposed in both engines");
         foreach(string path in new[]{"demo.exe",@"\\server\share\Demo.exe",@"D:\foo*.exe",@"D:\demo[1].exe",@"%ProgramFiles%\demo.exe",@"D:\demo.exe:stream.exe","D:\\demo.exe\n"}){
             if(path.EndsWith("\n")){Reject(()=>ApplicationTrafficService.PathValue(path+"bad"),"Control character cannot enter application path");continue;}Reject(()=>ApplicationTrafficService.PathValue(path),"Ambiguous/wildcard/nonlocal application path rejected: "+path);
         }

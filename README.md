@@ -1,6 +1,20 @@
-# WinForms V0.6.8
+# WinForms V0.6.9
 
 WinForms 是面向 Windows 7 SP1、Windows 10/11 的运维项目，提供系统与硬件信息、网络诊断、机房管理、软件清单与 BAT 自动化等功能。
+
+## V0.6.9 WFP原生禁网
+
+新增 **新增 · 待试用 → WFP原生禁网**，原应用网络页面也可使用并默认选择WFP。按完整EXE路径设置/恢复入站、出站IPv4/IPv6四层阻止过滤器，直接使用系统BFE/WFP；**不需开启Windows防火墙、不安装其他软件/驱动/服务**，但仍需可用BFE及管理员权限。
+
+BAT自动化和独立版新增 **WFP禁止应用联网 / WFP恢复应用联网**，选EXE即可。事务提交与回读核验，恢复只删除本工具该路径的四个过滤器。主界面WFP检测/执行不启动PowerShell，日志仍在软件/脚本目录；旧防火墙方式和临时上传QoS保留。WFP不提供双向限速。
+
+详见 [使用说明](docs/WFP原生禁网.md) 和 [验证记录](docs/validation-v069.json)。请完整解压并保留Scripts；WFP导出模板由src/ApplicationWfp.cs复制并校验。真实Windows流量、重启保持及火绒/360共存仍需实测，不能保证安全软件放行。
+
+下载：[v0.6.9完整工具箱](https://github.com/dayazilaile/WinForms/archive/refs/tags/v0.6.9.zip) · [v0.6.9-BAT独立包](https://github.com/dayazilaile/WinForms/archive/refs/tags/v0.6.9-BAT.zip)。20份共用源码/模板逐字节一致，独立包额外的Scripts/ApplicationWfp.cs是同源复制；Server冻结版不变。
+
+本版工具箱994项功能/界面检查、独立包329项功能/界面/元数据检查通过；两个包另各3项WFP脚本解析、51项原应用网络脚本模拟检查通过。没有执行真实Windows WFP或杀毒测试。
+
+![WFP BAT编辑器（模拟选择）](docs/wfp-bat-editor-v069.png)
 
 ## V0.6.8 应用联网与上传限速
 

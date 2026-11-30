@@ -41,7 +41,7 @@ if not exist "Scripts\ApplicationTraffic.ps1" (
 if not exist "build" mkdir "build"
 if not exist "build\Database" mkdir "build\Database"
 echo.
-echo ===== WinForms V0.6.8 =====
+echo ===== WinForms V0.6.9 =====
 echo Compiler: "%CSC%"
 pushd "src"
 "%CSC%" /nologo /win32manifest:"%~dp0app.manifest" /target:winexe /platform:anycpu /optimize+ /codepage:65001 /out:"%~dp0build\WinForms.exe" /reference:System.dll /reference:System.Core.dll /reference:System.ServiceProcess.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll /reference:Microsoft.CSharp.dll /reference:System.Xml.dll *.cs
@@ -68,6 +68,8 @@ if errorlevel 1 (
  exit /b 5
 )
 REM Source Database is the distribution baseline; never overwrite user edits in build\Database.
+copy /Y "src\ApplicationWfp.cs" "build\Scripts\ApplicationWfp.cs" >nul
+if errorlevel 1 exit /b 4
 copy /Y "Scripts\ApplicationTraffic.ps1" "build\Scripts\ApplicationTraffic.ps1" >nul
 if errorlevel 1 (
  echo [ERROR] Could not deploy Scripts\ApplicationTraffic.ps1. Build package is incomplete.
