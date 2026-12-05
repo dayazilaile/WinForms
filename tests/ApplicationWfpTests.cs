@@ -46,6 +46,12 @@ class ApplicationWfpTests
         Check(api.Rows.Count==4&&api.Adds==4&&api.Commits==1&&api.Namespace&&report.Contains("未实测"),"Atomic application block creates exactly four persistent layers and limits its claim");
         foreach(var row in api.Rows.Values)Check(row.ConditionCount==1&&row.ConditionKey==WfpPolicy.AppCondition&&row.MatchType==0&&row.ValueType==12&&row.Action==0x1001&&row.Flags==1&&row.Provider==Guid.Empty,"Each filter matches only exact ALE application blob and blocks without override/callout flags");
         WfpPolicy.Apply(path.ToLowerInvariant(),false,api);Check(api.Adds==4,"Repeated block with different DOS path casing adds no filters");
+        foreach(var row in api.Rows.Values){row.Flags|=0x40;row.ActionKey=Guid.NewGuid();row.PlainContext=false;}
+        WfpPolicy.Apply(path,false,api);Check(api.Adds==4,"Engine INDEXED flag and reserved BLOCK fields do not invalidate exact ownership");
+        api.Rows[WfpPolicy.Key(path,0)].Flags|=0x20;
+        Reject(()=>WfpPolicy.Apply(path,false,api),"Disabled returned filter never claims active block","停用");
+        WfpPolicy.Apply(path,true,api);Check(api.Rows.Count==0,"Disabled/indexed exact owned filters remain restorable");
+        api=new Mock();WfpPolicy.Apply(path,false,api);
         var foreign=Clone(api.Rows[WfpPolicy.Key(path,0)]);foreign.Key=Guid.NewGuid();api.Rows.Add(foreign.Key,foreign);int appIds=api.AppIds;
         WfpPolicy.Apply(path,true,api);Check(api.Rows.Count==1&&api.Rows.ContainsKey(foreign.Key)&&api.AppIds==appIds&&api.Namespace,"Restore touches only its four known keys, needs no surviving EXE/AppId and keeps shared namespace");
         WfpPolicy.Apply(path,true,api);Check(api.Deletes==4,"Repeated restore is idempotent");
@@ -53,6 +59,8 @@ class ApplicationWfpTests
         api=new Mock{Collision=true};Reject(()=>WfpPolicy.Apply(path,false,api),"Foreign namespace collision cannot be adopted");Check(api.Adds==0,"Namespace collision precedes all filter writes");
         api=new Mock();WfpPolicy.Apply(path,false,api);api.FailDeleteAt=3;Reject(()=>WfpPolicy.Apply(path,true,api),"Partial deletion fails atomically");Check(api.Rows.Count==4&&api.Aborts==1,"Failed restore leaves all original filters present");
         api=new Mock();WfpPolicy.Apply(path,false,api);api.Rows[WfpPolicy.Key(path,2)].ConditionCount=0;Reject(()=>WfpPolicy.Apply(path,true,api),"Modified/broadened same-key filter cannot be deleted");Check(api.Deletes==0,"All four ownership records checked before any deletion");
+        foreach(uint unsafeFlag in new uint[]{2,4,8,16,0x1000}){api=new Mock();WfpPolicy.Apply(path,false,api);api.Rows[WfpPolicy.Key(path,0)].Flags|=unsafeFlag;Reject(()=>WfpPolicy.Apply(path,true,api),"Unsafe flags still reject scope/override changes: "+unsafeFlag,"标志");Check(api.Deletes==0,"Unsafe flag refusal precedes all deletion");}
+        api=new Mock();WfpPolicy.Apply(path,false,api);api.Rows[WfpPolicy.Key(path,0)].Weight=99;Reject(()=>WfpPolicy.Apply(path,true,api),"Unrecognized explicit weight is not blindly accepted","Weight=0x");
         api=new Mock();WfpPolicy.Apply(path,false,api);api.Id=Encoding.Unicode.GetBytes("different-device\0");Reject(()=>WfpPolicy.Apply(path,false,api),"Changed native AppId at same DOS path requires explicit old-rule restore");Check(api.Adds==4,"Changed identity never silently retargets filters");WfpPolicy.Apply(path,true,api);Check(api.Rows.Count==0,"Old bound rules can still be restored after native identity changes");
         api=new Mock{FailCommit=true};Reject(()=>WfpPolicy.Apply(path,false,api),"Rejected commit rolls back");Check(api.Rows.Count==0&&api.Aborts==1,"Rejected commit leaves no committed application filters");
         api=new Mock{AmbiguousCommit=true};Reject(()=>WfpPolicy.Apply(path,false,api),"Lost commit acknowledgement reports uncertainty","回退未确认");Check(api.Rows.Count==4,"Uncertain commit does not falsely promise no filters remain");

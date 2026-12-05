@@ -1,4 +1,4 @@
-$ErrorActionPreference='Stop'
+﻿$ErrorActionPreference='Stop'
 $base=Join-Path (Split-Path $PSScriptRoot -Parent) 'build/generated-stop-actions'
 $script:passed=0
 function Assert-Stop($condition,[string]$message){if(-not $condition){throw $message};$script:passed++;Write-Output ('PASS '+$message)}

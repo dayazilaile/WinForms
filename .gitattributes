@@ -1,2 +1,4 @@
-*.bat whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
-*.workflow.txt -whitespace
+# These files are pinned by SHA-256; Windows checkout must preserve canonical bytes.
+/Scripts/ApplicationTraffic.ps1 text eol=lf
+/src/*.cs text eol=lf
+/Scripts/ApplicationWfp.cs text eol=lf

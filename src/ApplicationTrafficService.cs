@@ -12,9 +12,9 @@ namespace WinForms
         public const string WfpStatus="检测WFP组件与过滤器";
         public const string WfpBlock="WFP禁止应用联网",WfpUnblock="WFP恢复应用联网";
         public static readonly string[] Actions={WfpBlock,WfpUnblock,Block,Unblock,Limit,Unlimit};
-        private const string WfpSourceHash="bb181b75e436ce67ba2006780956a3b15e22c4299a7362533de069a82fca4afb";
+        private const string WfpSourceHash="1d865b385b26680687a5cb4aaae39049cb314aef5b966fd5ef25a7464e221836";
         public static bool IsWfp(string action){return action==WfpBlock||action==WfpUnblock;}
-        private const string TemplateHash="a6cdeb375676366f42b7ba2c116e119ecc19e263607c630a5690f4af937219f2";
+        private const string TemplateHash="98b1e63f650eb266527fbcdeb4acd6a11f94c9b82d6d9f95c7bc6c05342d201e";
         public static bool IsAction(string type){return Array.IndexOf(Actions,type)>=0;}
         public static string PathValue(string input)
         {

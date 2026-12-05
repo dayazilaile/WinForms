@@ -1,6 +1,6 @@
 {
   "assembly": "WinForms-BAT.exe",
-  "sha256": "f311cad3186b6f0b41e846eec172ac6800d312795f54a9352196be9de5efb608",
+  "sha256": "2bdab49c6093e6f554380110a95ae5c48c94779c276c9e482181395f242e9c55",
   "reference_profile": "Microsoft .NET Framework 4.5",
   "framework_assemblies": [
     "System",

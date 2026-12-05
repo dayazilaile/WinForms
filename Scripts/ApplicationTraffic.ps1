@@ -18,7 +18,10 @@ function New-ITTrafficRule {return New-Object -ComObject HNetCfg.FWRule -ErrorAc
 function Release-ITTrafficCom($value) {if($null -ne $value -and [Runtime.InteropServices.Marshal]::IsComObject($value)){try{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($value)}catch [Runtime.InteropServices.InvalidComObjectException]{}}}
 function Assert-ITTrafficFirewall($policy) {
  foreach($serviceName in @('BFE','MpsSvc')){if((Get-ITTrafficService $serviceName) -ne 'Running'){throw ('Windows防火墙所需服务未运行：'+$serviceName+'；未自动启用，不会宣称已禁网')}}
- foreach($profileKind in @(1,2,4)){if(-not $policy.FirewallEnabled($profileKind)){throw '至少一种Windows防火墙配置未启用；不修改全局配置，无法确认应用禁网生效'}}
+ $active=[int]$policy.CurrentProfileTypes
+ if($active -lt 1 -or ($active -band 7) -ne $active){throw ('无法读取有效的当前网络防火墙配置：'+$active+'；未更改全局配置')}
+ $names=@{1='域';2='专用';4='公用'}
+ foreach($profileKind in @(1,2,4)){if(($active -band $profileKind) -ne 0 -and -not $policy.FirewallEnabled($profileKind)){throw ('当前活动的'+$names[$profileKind]+'防火墙未启用；活动配置掩码='+$active+'。未修改全局配置，不能确认禁网生效')}}
  if([int]$policy.LocalPolicyModifyState -ne 0){throw '组织策略/防火墙模式限制本地规则，未更改'}
 }
 function Get-ITTrafficFirewallRows($policy,[string]$prefix) {
@@ -56,7 +59,7 @@ function Invoke-ITTrafficBlock([string]$path,[bool]$remove) {
   }
   $after=@(Get-ITTrafficFirewallRows $policy $prefix)
   try{if($after.Count -ne 2){throw '入站/出站规则数量核验不符'};foreach($row in $after){Assert-ITTrafficOwnedRule $row $path $prefix;if(-not $row.Enabled){throw '禁网规则未启用'}};Assert-ITTrafficFirewall $policy}finally{foreach($row in $after){Release-ITTrafficCom $row}}
-  return 'Windows防火墙入站/出站阻止规则已保存并核对；规则按完整EXE路径生效，未实测应用流量，子进程EXE需分别设置'
+  return 'Windows防火墙入站/出站阻止规则已保存并核对，当前活动网络配置已启用；未自动启用其他配置。切换网络配置后需重新检测；未实测流量，子进程EXE需分别设置'
  }catch{
   $failure=$_.Exception.Message;$rollback=@()
   foreach($name in $created){try{$check=@(Get-ITTrafficFirewallRows $policy $prefix|Where-Object {[string]$_.Name -ceq $name});try{if($check.Count -ne 1){throw '找不到唯一新建规则'};Assert-ITTrafficOwnedRule $check[0] $path $prefix;$policy.Rules.Remove($name)}finally{foreach($row in $check){Release-ITTrafficCom $row}}}catch{$rollback+=,$_.Exception.Message}}
@@ -110,7 +113,7 @@ function Get-ITTrafficStatus([string]$path) {
  $lines=@('仅检测组件/规则，不证明实际流量效果。下载/双向限速：系统原生按应用方案不提供。')
  foreach($serviceName in @('BFE','MpsSvc','Psched')){try{$lines+=($serviceName+'：'+(Get-ITTrafficService $serviceName))}catch{$lines+=($serviceName+'：读取失败/缺失，'+$_.Exception.Message)}}
  $policy=$null;$rows=@()
- try{$policy=New-ITTrafficFirewall;foreach($profileKind in @(1,2,4)){$lines+=('防火墙配置 '+$profileKind+' 启用：'+$policy.FirewallEnabled($profileKind))};$lines+=('本地规则修改状态：'+$policy.LocalPolicyModifyState);if($path){$prefix='WinForms.AppBlock.v1.'+(Get-ITTrafficKey $path)+'.';$rows=@(Get-ITTrafficFirewallRows $policy $prefix);foreach($row in $rows){Assert-ITTrafficOwnedRule $row $path $prefix;$lines+=('本工具禁网规则：'+$row.Name+'；启用='+$row.Enabled)};if(-not $rows.Count){$lines+='本工具该应用禁网规则：无'}}}catch{$lines+=('防火墙不可用/规则异常：'+$_.Exception.Message)}finally{foreach($row in $rows){Release-ITTrafficCom $row};Release-ITTrafficCom $policy}
+ try{$policy=New-ITTrafficFirewall;$lines+=('当前活动防火墙配置掩码：'+$policy.CurrentProfileTypes);foreach($profileKind in @(1,2,4)){$lines+=('防火墙配置 '+$profileKind+' 启用：'+$policy.FirewallEnabled($profileKind))};$lines+=('本地规则修改状态：'+$policy.LocalPolicyModifyState);if($path){$prefix='WinForms.AppBlock.v1.'+(Get-ITTrafficKey $path)+'.';$rows=@(Get-ITTrafficFirewallRows $policy $prefix);foreach($row in $rows){Assert-ITTrafficOwnedRule $row $path $prefix;$lines+=('本工具禁网规则：'+$row.Name+'；启用='+$row.Enabled)};if(-not $rows.Count){$lines+='本工具该应用禁网规则：无'}}}catch{$lines+=('防火墙不可用/规则异常：'+$_.Exception.Message)}finally{foreach($row in $rows){Release-ITTrafficCom $row};Release-ITTrafficCom $policy}
  try{Assert-ITTrafficQos;$lines+='上传QoS命令/组件：可查询；不代表实际限速已生效';if($path){$name='WinForms.AppUpload.v1.'+(Get-ITTrafficKey $path);$own=@(Get-ITTrafficQos|Where-Object {[string]$_.Name -ieq $name});foreach($row in $own){Assert-ITTrafficOwnedQos $row $name $path;$lines+=('本工具上传策略：'+$row.ThrottleRateAction+' bit/s，重启前有效')};if(-not $own.Count){$lines+='本工具该应用上传策略：无'}}}catch{$lines+=('上传QoS不可用/策略异常：'+$_.Exception.Message)}
  return $lines -join [Environment]::NewLine
 }

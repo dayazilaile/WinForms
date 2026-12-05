@@ -16,7 +16,7 @@ function New-TrafficPolicy {
  $rules=[pscustomobject]@{Rows=(New-Object Collections.ArrayList);Adds=0;Removes=0;FailDirection=0;FailRemove=$false}
  $rules|Add-Member ScriptMethod Add {param($row);if($this.FailDirection -eq $row.Direction){throw 'mock add denied'};if(@($this.Rows|Where-Object {$_.Name -ieq $row.Name}).Count){throw 'mock duplicate name'};[void]$this.Rows.Add($row);$this.Adds++}
  $rules|Add-Member ScriptMethod Remove {param($name);if($this.FailRemove){throw 'mock remove denied'};foreach($row in @($this.Rows.ToArray())){if($row.Name -ieq $name){[void]$this.Rows.Remove($row);$this.Removes++}}}
- $policy=[pscustomobject]@{Rules=$rules;Enabled=@{1=$true;2=$true;4=$true};LocalPolicyModifyState=0}
+ $policy=[pscustomobject]@{Rules=$rules;Enabled=@{1=$true;2=$true;4=$true};LocalPolicyModifyState=0;CurrentProfileTypes=4}
  $policy|Add-Member ScriptMethod FirewallEnabled {param($kind);return $this.Enabled[$kind]}
  return $policy
 }
@@ -50,6 +50,15 @@ try{
  $script:policy=New-TrafficPolicy;$script:policy.Enabled[4]=$false
  Expect-TrafficFailure {Invoke-ITTrafficBlock $script:application $false} 'Disabled profile refuses false block success'
  Assert-Traffic ($script:policy.Rules.Adds -eq 0) 'Disabled firewall preflight creates no rule and does not enable the profile'
+ $script:policy=New-TrafficPolicy;$script:policy.CurrentProfileTypes=2;$script:policy.Enabled[1]=$false;$script:policy.Enabled[4]=$false
+ $text=Invoke-ITTrafficBlock $script:application $false
+ Assert-Traffic ($script:policy.Rules.Adds -eq 2 -and $text.Contains('当前活动')) 'Only active private profile needs enabling; inactive domain/public stay unchanged'
+ Assert-Traffic (-not $script:policy.Enabled[1] -and -not $script:policy.Enabled[4]) 'Inactive firewall configurations are never automatically enabled'
+ $script:policy=New-TrafficPolicy;$script:policy.CurrentProfileTypes=6;$script:policy.Enabled[4]=$false
+ Expect-TrafficFailure {Invoke-ITTrafficBlock $script:application $false} 'Both simultaneous active profiles must be enabled'
+ Assert-Traffic ($script:policy.Rules.Adds -eq 0) 'Disabled active profile cannot get false block success'
+ $script:policy=New-TrafficPolicy;$script:policy.CurrentProfileTypes=0
+ Expect-TrafficFailure {Invoke-ITTrafficBlock $script:application $false} 'No active profile is reported accurately'
  $script:policy=New-TrafficPolicy;$script:policy.LocalPolicyModifyState=1
  Expect-TrafficFailure {Invoke-ITTrafficBlock $script:application $false} 'Organization override refuses application writes'
  $script:policy=New-TrafficPolicy;$script:services.MpsSvc='Stopped'
