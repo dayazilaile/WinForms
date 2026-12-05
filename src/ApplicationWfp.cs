@@ -55,11 +55,37 @@ namespace WinForms
             // FwpmGetAppIdFromFileName0 owns this opaque blob format; match bytes exactly, do not reconstruct it.
             string digest=Hex(Hash(appId));return new WfpRule{Key=Key(path,layer),Layer=Layers[layer],Provider=Provider,SubLayer=SubLayer,Flags=1,Action=0x1001,ActionKey=Guid.Empty,ConditionCount=1,ConditionKey=AppCondition,MatchType=0,ValueType=12,Weight=Weight,PlainContext=true,AppId=(byte[])appId.Clone(),Data=Encoding.UTF8.GetBytes(Marker+"|"+path.ToUpperInvariant()+"|"+digest),Name=Marker+" "+LayerNames[layer],Description=Marker+"|AppIdSHA256="+digest};
         }
-        public static void Validate(WfpRule rule,string path,int layer,byte[] currentId)
+        public static string Describe(WfpRule rule)
         {
-            if(rule==null)throw new InvalidDataException("未读取到WFP过滤器。");var expected=Create(path,layer,rule.AppId);
-            if(rule.Key!=expected.Key||rule.Layer!=expected.Layer||rule.Provider!=Provider||rule.SubLayer!=SubLayer||rule.Flags!=1||rule.Action!=0x1001||rule.ActionKey!=Guid.Empty||rule.ConditionCount!=1||rule.ConditionKey!=AppCondition||rule.MatchType!=0||rule.ValueType!=12||rule.Weight!=Weight||!rule.PlainContext||rule.Name!=expected.Name||rule.Description!=expected.Description||!Same(rule.Data,expected.Data))throw new InvalidDataException("同名WFP过滤器的归属、动作或匹配范围异常；拒绝覆盖/删除。");
-            if(currentId!=null&&!Same(rule.AppId,currentId))throw new InvalidDataException("该路径的系统应用标识已改变，请先恢复旧WFP规则后重新设置。");
+            if(rule==null)return "filter=null";
+            return "Key="+rule.Key+";Layer="+rule.Layer+";Provider="+rule.Provider+";SubLayer="+rule.SubLayer+";Flags=0x"+rule.Flags.ToString("X8")+";Action=0x"+rule.Action.ToString("X8")+";Conditions="+rule.ConditionCount+";ConditionKey="+rule.ConditionKey+";Match="+rule.MatchType+";ValueType="+rule.ValueType+";Weight=0x"+rule.Weight.ToString("X16")+";AppIdSHA256="+(rule.AppId==null?"null":Hex(Hash(rule.AppId)))+";DataSHA256="+(rule.Data==null?"null":Hex(Hash(rule.Data)))+";Name="+rule.Name+";Description="+rule.Description;
+        }
+        public static void Validate(WfpRule rule,string path,int layer,byte[] currentId,bool requireEnabled=false)
+        {
+            if(rule==null)throw new InvalidDataException("未读取到WFP过滤器："+LayerNames[layer]);
+            WfpRule expected;
+            try{expected=Create(path,layer,rule.AppId);}catch(Exception ex){throw new InvalidDataException("WFP应用标识回读异常："+ex.Message+"；"+Describe(rule),ex);}
+            var differences=new System.Collections.Generic.List<string>();
+            if(rule.Key!=expected.Key)differences.Add("过滤器键不符");
+            if(rule.Layer!=expected.Layer)differences.Add("层键不符");
+            if(rule.Provider!=Provider)differences.Add("Provider归属不符");
+            if(rule.SubLayer!=SubLayer)differences.Add("SubLayer归属不符");
+            // INDEXED is an engine lookup hint; DISABLED is a returned state, not a new matching condition.
+            if((rule.Flags&1)==0||(rule.Flags&~0x61U)!=0)differences.Add("过滤器标志不受支持：0x"+rule.Flags.ToString("X8"));
+            if(requireEnabled&&(rule.Flags&0x20)!=0)differences.Add("过滤器被系统停用，不能宣称阻止生效");
+            if(rule.Action!=0x1001)differences.Add("动作不是BLOCK：0x"+rule.Action.ToString("X8"));
+            // filterType is reserved for system use; rawContext/reserved have no matching role for BLOCK.
+            // Ownership is established by stable keys, sublayer, marker data and exact application condition.
+            if(rule.ConditionCount!=1)differences.Add("匹配条件数量不是1："+rule.ConditionCount);
+            if(rule.ConditionKey!=AppCondition)differences.Add("匹配字段不是ALE_APP_ID");
+            if(rule.MatchType!=0)differences.Add("匹配方式不是EQUAL："+rule.MatchType);
+            if(rule.ValueType!=12)differences.Add("应用标识类型不是BYTE_BLOB："+rule.ValueType);
+            if(rule.Weight!=Weight)differences.Add("显式权重不符：0x"+rule.Weight.ToString("X16"));
+            if(rule.Name!=expected.Name)differences.Add("名称标识不符");
+            if(rule.Description!=expected.Description)differences.Add("描述/应用标识摘要不符");
+            if(!Same(rule.Data,expected.Data))differences.Add("ProviderData归属标记不符");
+            if(currentId!=null&&!Same(rule.AppId,currentId))differences.Add("该路径的系统应用标识已改变，请先恢复旧WFP规则后重新设置");
+            if(differences.Count>0)throw new InvalidDataException("WFP核验失败（"+LayerNames[layer]+"）："+String.Join("；",differences.ToArray())+"。拒绝覆盖/删除。实际回读："+Describe(rule));
         }
         public static string Apply(string input,bool remove,IWfpBackend backend)
         {
@@ -67,14 +93,14 @@ namespace WinForms
             try{
                 backend.Begin();began=true;
                 var found=new WfpRule[4];bool any=false;
-                for(int i=0;i<4;i++){found[i]=backend.Find(Key(path,i));if(found[i]!=null){any=true;Validate(found[i],path,i,appId);}}
+                for(int i=0;i<4;i++){found[i]=backend.Find(Key(path,i));if(found[i]!=null){any=true;Validate(found[i],path,i,appId,!remove);}}
                 bool namespaced=backend.EnsureNamespace(!remove);if(any&&!namespaced)throw new InvalidDataException("WFP命名空间不完整，拒绝更改。");
                 for(int i=0;i<4;i++){if(remove){if(found[i]!=null){backend.Delete(found[i].Key);changed++;}}else if(found[i]==null){backend.Add(Create(path,i,appId));changed++;}}
                 // Read within the transaction before commit: malformed/partial additions abort atomically.
-                for(int i=0;i<4;i++){var check=backend.Find(Key(path,i));if(remove){if(check!=null)throw new InvalidDataException("WFP删除核验仍有残留。");}else Validate(check,path,i,appId);}
+                for(int i=0;i<4;i++){var check=backend.Find(Key(path,i));if(remove){if(check!=null)throw new InvalidDataException("WFP删除核验仍有残留。");}else Validate(check,path,i,appId,true);}
                 backend.Commit();committed=true;
                 // A commit acknowledgement alone is not a readback guarantee.
-                for(int i=0;i<4;i++){var check=backend.Find(Key(path,i));if(remove){if(check!=null)throw new InvalidDataException("WFP提交后仍有残留。");}else Validate(check,path,i,appId);}
+                for(int i=0;i<4;i++){var check=backend.Find(Key(path,i));if(remove){if(check!=null)throw new InvalidDataException("WFP提交后仍有残留。");}else Validate(check,path,i,appId,true);}
                 return remove?"本工具该EXE的四层WFP禁网过滤器已移除/原本不存在；未改其他过滤器，不保证其他安全策略已放行。":"WFP四层应用阻止过滤器已提交并回读核对（入站/出站、IPv4/IPv6）；持久保存，无需开启Windows防火墙。未实测流量，建议重启应用后检查；其他EXE需分别设置。";
             }catch(Exception ex){
                 string state=committed?"已提交但后续核验失败，当前状态未确认；请检测，不要重复提交。":"未确认完成。";
@@ -85,7 +111,7 @@ namespace WinForms
         public static string Inspect(string input,IWfpBackend backend)
         {
             string path=PathValue(input);int count=0;var text=new StringBuilder("仅查询WFP过滤器，不证明实际流量拦截。\r\n");bool ns=backend.EnsureNamespace(false);
-            for(int i=0;i<4;i++){var rule=backend.Find(Key(path,i));if(rule==null){text.AppendLine(LayerNames[i]+"：无本工具过滤器");continue;}Validate(rule,path,i,null);count++;text.AppendLine(LayerNames[i]+"：本工具持久阻止过滤器 "+rule.Key.ToString("D"));}
+            for(int i=0;i<4;i++){var rule=backend.Find(Key(path,i));if(rule==null){text.AppendLine(LayerNames[i]+"：无本工具过滤器");continue;}Validate(rule,path,i,null);count++;text.AppendLine(LayerNames[i]+"：本工具持久阻止过滤器 "+rule.Key.ToString("D")+"；状态="+(((rule.Flags&0x20)!=0)?"被系统停用":"未标记停用（未实测流量）")+"；Flags=0x"+rule.Flags.ToString("X8"));}
             if(count>0&&!ns)throw new InvalidDataException("存在过滤器但命名空间不完整。");text.AppendLine("本工具该路径过滤器："+count+"/4"+(count>0&&count<4?"（不完整，请检查/恢复后重设）":""));return text.ToString();
         }
     }

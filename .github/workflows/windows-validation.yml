@@ -12,6 +12,18 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Native WFP rollback-only readback probe
+        shell: powershell
+        run: |
+          cmd.exe /d /c 'Build_Only.bat --no-pause'
+          if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          & $csc /nologo /codepage:65001 /out:build\ApplicationWfpNativeSmoke.exe /reference:build\WinForms.exe /reference:System.Core.dll tests\ApplicationWfpNativeSmoke.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Native probe compilation failed' }
+          & .\build\ApplicationWfpNativeSmoke.exe
+          $probeExit = $LASTEXITCODE
+          if (Test-Path build\wfp-native-smoke.txt) { Get-Content build\wfp-native-smoke.txt | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY }
+          if ($probeExit -ne 0) { throw 'Rollback-only native WFP probe failed; read job summary' }
       - name: Compile with Windows Framework csc and run tests
         shell: powershell
         run: ./tests/Run-Windows.ps1
@@ -21,6 +33,7 @@ jobs:
         with:
           name: windows-validation
           path: |
+            build/wfp-native-smoke.txt
             build/*.png
             build/generated-tests/*.ps1
           if-no-files-found: ignore
