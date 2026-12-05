@@ -15,8 +15,11 @@ jobs:
       - name: Native WFP rollback-only readback probe
         shell: powershell
         run: |
-          cmd.exe /d /c 'Build_Only.bat --no-pause'
-          if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
+          $ErrorActionPreference = 'Stop'
+          try {
+          $buildOutput = (& cmd.exe /d /c 'Build_Only.bat --no-pause' 2>&1 | Out-String)
+          Write-Output $buildOutput
+          if ($LASTEXITCODE -ne 0) { throw ('Compilation failed: '+$buildOutput) }
           $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
           foreach ($platform in @('anycpu','x86')) {
             & $csc /nologo /codepage:65001 /platform:$platform /out:build\ApplicationWfpNativeSmoke.exe /reference:build\WinForms.exe /reference:System.Core.dll tests\ApplicationWfpNativeSmoke.cs
@@ -25,6 +28,11 @@ jobs:
             $probeExit = $LASTEXITCODE
             if (Test-Path build\wfp-native-smoke.txt) { Get-Content build\wfp-native-smoke.txt | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY }
             if ($probeExit -ne 0) { throw ('Rollback-only native WFP probe failed: '+$platform) }
+          }
+          } catch {
+            $detail = ($_ | Out-String).Replace('%','%25').Replace("`r",'').Replace("`n",'%0A')
+            Write-Output ("::error title=Native probe and compilation detail::" + $detail)
+            throw
           }
       - name: Compile with Windows Framework csc and run tests
         shell: powershell
