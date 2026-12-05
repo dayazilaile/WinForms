@@ -35,9 +35,9 @@ public static class ApplicationTrafficUiTests
     }
     public static int RunPage(MainForm main)
     {
-        passed=0;string[] names={"applicationTrafficExecutor","applicationTrafficConfirmation","applicationTrafficAdministrator","applicationTrafficExporter","automationTrafficFilePicker"};object[] old=names.Select(x=>Field(x).GetValue(main)).ToArray();int calls=0,exports=0,confirms=0;bool admin=true,approve=false;
+        passed=0;string[] names={"applicationTrafficExecutor","applicationTrafficConfirmation","applicationTrafficAdministrator","applicationTrafficExporter","automationTrafficFilePicker"};object[] old=names.Select(x=>Field(x).GetValue(main)).ToArray();int calls=0,exports=0,confirms=0;bool admin=true,approve=false,failedResult=false;
         try{
-            Field(names[0]).SetValue(main,new Func<string,string,string,string>(delegate(string action,string selectedFile,string uploadValue){calls++;return "模拟组件/策略结果；并非真实Windows限速";}));
+            Field(names[0]).SetValue(main,new Func<string,string,string,string>(delegate(string action,string selectedFile,string uploadValue){calls++;return failedResult?"返回代码：1\r\n[失败或未确认] 当前公用防火墙未启用":"模拟组件/策略结果；并非真实Windows限速";}));
             Field(names[1]).SetValue(main,new Func<string,string,bool>(delegate{confirms++;return approve;}));Field(names[2]).SetValue(main,new Func<bool>(delegate{return admin;}));
             Field(names[3]).SetValue(main,new Action<AutoStep>(delegate(AutoStep step){exports++;Check(step.Type==ApplicationTrafficService.Limit&&step.A==@"D:\Programs\Demo App.exe"&&step.B=="1.25","Dedicated page exports the same validated BAT action without applying it");}));
             Field(names[4]).SetValue(main,new Func<IWin32Window,string>(delegate{return @"D:\Programs\Demo App.exe";}));
@@ -51,7 +51,8 @@ public static class ApplicationTrafficUiTests
             admin=false;apply.PerformClick();Check(calls==1&&confirms==1&&Find<Label>(body).Any(l=>l.Text.Contains("管理员")),"Non-admin apply is rejected before confirmation or command launch");admin=true;approve=true;apply.PerformClick();Pump(()=>apply.Enabled);Check(calls==2,"Only explicit confirmed application operation reaches executor");
             op.SelectedItem=ApplicationTrafficService.Limit;Check(rate.Enabled,"Selecting upload operation enables the rate field");rate.Text="0";apply.PerformClick();Check(calls==2,"Invalid page rate cannot launch a command");rate.Text="1.25";Find<Button>(body).Single(b=>b.Name=="exportApplicationTrafficBat").PerformClick();Check(exports==1&&calls==2,"Generating BAT leaves actual application/network state untouched");
             int previousConfirm=confirms;var nativeInspect=Find<Button>(body).Single(b=>b.Name=="inspectWfp");nativeInspect.PerformClick();Pump(()=>nativeInspect.Enabled);Check(calls==3&&confirms==previousConfirm,"Dedicated WFP inspection is read-only and needs no privilege confirmation");
-            Screenshot(main,"application-traffic-v069.png");
+            failedResult=true;apply.PerformClick();Pump(()=>apply.Enabled);Check(Convert.ToString(Find<DataGridView>(body).Single().CurrentRow.Cells[3].Value)=="失败或未确认","Nonzero returned command is visibly failed rather than a generic returned row");
+            Screenshot(main,"application-traffic-v0610.png");
         }finally{for(int i=0;i<names.Length;i++)Field(names[i]).SetValue(main,old[i]);}return passed;
     }
 }

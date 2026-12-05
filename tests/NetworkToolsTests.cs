@@ -56,7 +56,8 @@ class NetworkToolsTests
             Check(stopped&&callbacks==1,"Cancellation stops scan after first result");cancel.Dispose();
         }
         finally{listener.Stop();}
-        var refused=await NetworkDiscoveryService.Probe(IPAddress.Loopback,port,1000,CancellationToken.None);Check(refused.State=="拒绝连接","Closed local port reported as refusal, not open");
+        // Windows may complete refused ConnectEx after its retry delay; retain a refusal assertion with a bounded 5-second test budget.
+        var refused=await NetworkDiscoveryService.Probe(IPAddress.Loopback,port,5000,CancellationToken.None);Check(refused.State=="拒绝连接","Closed local port reported as refusal, not open");
         int active=0,max=0,finished=0;object gate=new object();
         Func<int,Task> work=async delegate(int index){int current=Interlocked.Increment(ref active);lock(gate)max=Math.Max(max,current);await Task.Delay(15);Interlocked.Decrement(ref active);Interlocked.Increment(ref finished);};
         var bounded=typeof(NetworkDiscoveryService).GetMethod("Bounded",BindingFlags.Static|BindingFlags.NonPublic);

@@ -23,7 +23,7 @@ class ApplicationWfpNativeSmoke
                     backend.EnsureNamespace(true);
                     for(int i=0;i<4;i++){
                         var requested=WfpPolicy.Create(fixture,i,appId);backend.Add(requested);var actual=backend.Find(requested.Key);
-                        if(i==0)nativeReturn="Flags=0x"+actual.Flags.ToString("X8")+";ActionKey="+actual.ActionKey+";PlainContext="+actual.PlainContext;report.AppendLine("Requested: "+WfpPolicy.Describe(requested));report.AppendLine("Actual: "+WfpPolicy.Describe(actual));WfpPolicy.Validate(actual,fixture,i,appId,true);
+                        if(i==0)nativeReturn=actual==null?"filter=null":"Flags=0x"+actual.Flags.ToString("X8")+";ActionKey="+actual.ActionKey+";PlainContext="+actual.PlainContext;report.AppendLine("Requested: "+WfpPolicy.Describe(requested));report.AppendLine("Actual: "+WfpPolicy.Describe(actual));WfpPolicy.Validate(actual,fixture,i,appId,true);
                     }
                     report.AppendLine("PASS actual Windows four-layer add/readback inside rollback-only transaction");
                 }finally{if(begun){backend.Abort();report.AppendLine("Rollback requested successfully");}}
