@@ -74,7 +74,9 @@ try {
                 try {
                     # Allow cmd to read the script but deny deletion for the failure case.
                     if ($locked) { $held = [IO.File]::Open($fixture, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read) }
-                    $result = (& cmd.exe /d /s /c '""%IT_TOOLKIT_CLEANUP_FIXTURE%""' 2>&1 | Out-String)
+                    $ErrorActionPreference = 'Continue'
+                    try { $result = (& cmd.exe /d /s /c '""%IT_TOOLKIT_CLEANUP_FIXTURE%""' 2>&1 | Out-String) }
+                    finally { $ErrorActionPreference = 'Stop' }
                     $code = $LASTEXITCODE
                     if ($code -ne $expected -or (Test-Path -LiteralPath $fixture) -ne $locked -or $result.Contains('[WARNING]') -ne $locked) { throw ('Visible cleanup failed, exit=' + $code + ', locked=' + $locked + ': ' + $result) }
                     Write-Output ('PASS visible cleanup with original exit code ' + $expected + ', locked=' + $locked)
