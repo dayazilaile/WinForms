@@ -1,0 +1,91 @@
+{
+  "version": "0.6.11",
+  "scope": "Generated BAT files no longer emit runtime logs; distinct functional Backups/Network remains. Toolkit adds owned-rule inventory, checkbox toggle and one-click clear; no global firewall/security changes.",
+  "toolkit_checks": {
+    "FeatureTests": 111,
+    "NetworkToolsTests": 37,
+    "WorkspaceTests": 49,
+    "TrialTests": 36,
+    "DesktopTests": 132,
+    "StudentWakeTests": 122,
+    "OptimizationTests": 58,
+    "AutomationStopTests": 55,
+    "ApplicationTrafficTests": 39,
+    "ApplicationWfpTests": 94,
+    "ApplicationRestrictionTests": 23,
+    "NoLogBatTests": 50,
+    "NavigationUiTests": 296
+  },
+  "toolkit_csharp_ui_total": 1102,
+  "standalone": {
+    "version": "0.6.11-BAT",
+    "feature": 98,
+    "stop_rename": 55,
+    "application_traffic": 39,
+    "wfp_models_layouts_inventory": 94,
+    "no_log_matrix": 50,
+    "ui": 62,
+    "metadata": 4,
+    "total": 402,
+    "canonical_shared_files": 20
+  },
+  "script_checks_per_package": {
+    "firewall_qos_inventory_parse_mocks": 62,
+    "wfp_parse_linux": 3,
+    "no_log_generated_runtime_fixtures": 2,
+    "environment_preparation": 33
+  },
+  "windows_evidence": {
+    "run": "https://github.com/dayazilaile/WinForms/actions/runs/47501369568/job/145615923622",
+    "code_commit": "a3a5502",
+    "native": "PASS AnyCPU and x86 actual Windows add/readback, owned-filter enumeration and rollback; never commit or execute the unique EXE fixture. Flags=0x41 in both processes.",
+    "focused": "PASS WFP models/layouts/embedded Add-Type, active-profile and inventory mocks, restriction parser/store/merge/toggle tests, both BAT no-log runtime fixtures with blocked Logs path.",
+    "ui": "PASS complete Windows UI harness including final compact table, read-only detail popup, failed mutation re-read and metadata write failure. Full run continued into existing self-cleanup fixture.",
+    "full_suite": "FAIL at the unchanged visible-cleanup BAT fixture: exit=1, locked=False, batch file cannot be found. Later script fixtures were not reached; no all-green claim."
+  },
+  "verified": [
+    "50 generation checks cover both engines, diagnostic on/off, WFP/firewall/QoS, random/static IPv4, DNS/gateway/DHCP and ordinary wait. Exact exported payload is decoded and checked for log writers/paths.",
+    "Two generated BAT payloads run with only the OS rule-dispatch boundary mocked: a Logs file blocks the path; audit/identity functions throw if invoked. No runtime file creation or change occurs, and the operations still finish.",
+    "All shipped encoded BAT payloads were decoded read-only and inspected for automatic file log writers. No script payload was executed during that inspection.",
+    "Functional network backups use a unique file under BAT/Backups/Network. GUI auditing remains separate; no old log or Windows/security record is deleted.",
+    "Environment BAT/CMD removes its portable begin/end logger and explicit installer log argument. Microsoft signature/admin/prerequisite protections remain; diagnostic BAT is console-only and no longer exports secedit files.",
+    "Owned WFP inventory validates private sublayer, marker data, key, layer, sole exact AppId condition, action, weight, flags and hashes before grouping. Native enum pages and private-rule counts are bounded; native allocations and enum handles released on all paths.",
+    "Legacy firewall/QoS inventory is read-only and uses the existing exact ownership checks. Modified scope, duplicate names, unsupported engines and truncated status records cannot become trusted empty inventories.",
+    "Catalog persists only kind/path/rate, never enabled state or execution history. Fresh system state overrides old metadata; unavailable engine remains unknown. Corrupt settings are not overwritten. In-memory rows survive unsuccessful catalog saves.",
+    "Checkbox cancel/admin checks, re-enable, exact per-item removal, bulk cancellation, bulk clear with metadata save failure, detail-only interaction, executor failure and visible re-read state are verified through injected UI boundaries. New page opens idle.",
+    "All mutation uses existing per-application owned-rule executors, locks, WFP transactions and verification. No blanket firewall disable/reset, other-policy deletion or global allow filter.",
+    "20 same-version canonical shared files plus derived standalone WFP source checked byte-for-byte. Official Microsoft .NET Framework4.5 references and four published-EXE metadata checks; simulated Windows autocrlf checkout retains hashes.",
+    "19 protected default-app, cleanup, student power/wake, optimization and security source hashes stay unchanged from v0.6.10; Server tag remains frozen."
+  ],
+  "not_verified": [
+    "Actual application traffic blocking/restore and physical QoS throughput with Microsoft/third-party rules and products; rule presence is not traffic certification.",
+    "Persistence across reboot/BFE restart, physical Win7/Server and enterprise policy restrictions.",
+    "Antivirus/SmartScreen verdicts or guarantees of no detection.",
+    "Full Windows suite remains red at the old self-cleanup fixture; subsequent unrelated Windows script fixtures were not executed.",
+    "Published standalone EXE startup on an actual Windows host; official-reference metadata and Linux UI/model tests pass, shared native code passes Windows."
+  ],
+  "unchanged_from": "v0.6.10",
+  "unchanged_sources_sha256": {
+    "src/DefaultAppsService.cs": "78bcb9b861de2acb15bd365751874db5a0073568984993ebb0f6cb789cc4406f",
+    "src/MainForm.DefaultApps.cs": "dda356e35475ce4ecd0a677a9a3a9ab63dadbad88eafb4ae0b45eb6e86481960",
+    "src/SoftwareCleanupScriptService.cs": "7f8a9aeb8950dbd2b58a6aa9ba455a686486230554dd5f4bdc1fae1bc8955de1",
+    "src/MainForm.SoftwareBaseline.cs": "093fcac26b7f4f692ff770c2ee53210c13988d7412d739fd4dca9d72399aba92",
+    "Scripts/SoftwareCleanup.ps1": "7f932b9900aacf31f092e98f51b5db6be433dfa4731923f5b5b342424d9c95f4",
+    "src/StudentWakeService.cs": "566692b1f1ac5460f79d0def81ab7bfbc07667de5d4428d996ecdd9a28b95845",
+    "src/StudentPowerService.cs": "ebf4669723ad691fdf36f34a9606bf732b6b9ae441d1421067c543c045d5a0c9",
+    "src/CrossRoomWakeService.cs": "4a00ed3598a674ef4ec8f384f8d479e497440da053e90b62d86f0ffbbcbd09b4",
+    "src/MainForm.CrossRoomWake.cs": "7a8ed7b006eb9d71b13cb9f811c09889f164173e9e2719817f975d4c130a347b",
+    "src/MainForm.AutomationBranches.cs": "81b8c1ca97f05857fad73a417ab0a2da43a2b90fd3af2d30f20c8945cf4a5367",
+    "src/SecurityDiagnostics.cs": "46d366552ff727e4886af0cbd1f8fc3c718aeae81270810918baa393d8f9036c",
+    "src/BatScriptPackage.cs": "8c094ead0672f0d7f53bc31484f83180c3484189bb496699b9d83421aabb57a8",
+    "src/OptimizationService.cs": "dfd3976563b5602304a4b2d38b86e24552cbb3e3e2cd0c7da05263edf5ab4969",
+    "src/OptimizationRegistry.cs": "005184947a47b255c235dbd7238ca7ba9887bb1a42ffe63a6abf621720d1da8f",
+    "src/OptimizationPower.cs": "e7efea6b7ba44c2eb653f463aea3a750c9b7754087e545a31fc60c64bd6d05d5",
+    "src/OptimizationWindowsBackend.cs": "5741e56dd52a08594d37853bcb5f729e741aa6e938827e18112398da106b4566",
+    "src/OptimizationFolders.cs": "f8f3dacf0635783beead15fa6be2a40ec0df64d7975b6f9ebecc55f83d0c25e8",
+    "src/OptimizationMaintenance.cs": "0934ec85a6a4a5f0f1d5c295dcdaa13c476f192b1328662fe369abb3115a3ab3",
+    "src/MainForm.Optimization.cs": "d5ebd295355d1888a3af9dc0f8963f68c2c06479361a584d45851a527331c1c0"
+  },
+  "frozen_server_tag": "v0.5.20-Server",
+  "frozen_server_commit": "b8d6e8545eeb2829288cd9c9dfd4b91edb3b24eb"
+}
