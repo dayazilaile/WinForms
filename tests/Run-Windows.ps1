@@ -56,7 +56,14 @@ try {
         if ($LASTEXITCODE -ne 0) { throw ('WFP mock/layout checks failed: '+$platform) }
     }
     & .\tests\Run-ApplicationWfp.ps1
-    & $compiler /nologo /codepage:65001 /out:build\NavigationUiTests.exe /reference:build\WinForms.exe /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll tests\NavigationUiTests.cs tests\AutomationActionsUiTests.cs tests\ApplicationTrafficUiTests.cs
+    foreach($name in @('ApplicationRestrictionTests','NoLogBatTests')) {
+        & $compiler /nologo /codepage:65001 "/out:build\$name.exe" /reference:build\WinForms.exe /reference:System.Core.dll "tests\$name.cs"
+        if($LASTEXITCODE -ne 0){throw ($name+' compilation failed')}
+        & (Join-Path 'build' ($name+'.exe'))
+        if($LASTEXITCODE -ne 0){throw ($name+' failed')}
+    }
+    & .\tests\Run-NoLogBat.ps1
+    & $compiler /nologo /codepage:65001 /out:build\NavigationUiTests.exe /reference:build\WinForms.exe /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll tests\NavigationUiTests.cs tests\AutomationActionsUiTests.cs tests\ApplicationTrafficUiTests.cs tests\ApplicationRestrictionsUiTests.cs
     if ($LASTEXITCODE -ne 0) { throw 'UI test compilation failed' }
     & .\build\NavigationUiTests.exe
     if ($LASTEXITCODE -ne 0) { throw 'UI tests failed' }

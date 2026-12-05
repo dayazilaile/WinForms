@@ -40,6 +40,7 @@ namespace WinForms
             new NavigationEntry("自动化与工具","电脑配置对比","差异 对比 报告"),
             new NavigationEntry("自动化与工具","Windows 管理入口","控制面板 工具"),
             new NavigationEntry("自动化与工具","离线数据库","故障码 数据库 查询"),
+            new NavigationEntry("新增 · 待试用","应用限网管理","应用 禁网 限速 解除 恢复 开关 规则 列表", "0.6.11","读取本工具WFP/防火墙/上传限速规则，勾选启停与一键解除；不动其他软件规则。"),
             new NavigationEntry("新增 · 待试用","WFP原生禁网","BFE WFP EXE 禁网 恢复 防火墙 关闭", "0.6.9","直接使用BFE/WFP按完整EXE路径过滤，不开启Windows防火墙，不安装驱动；待实机验证。"),
             new NavigationEntry("新增 · 待试用","应用联网与上传限速","应用 EXE 禁网 防火墙 QoS 限速 上传 恢复 BAT", "0.6.8","系统原生禁网与临时上传限速；不提供下载/双向限速，缺组件不自动安装。"),
             new NavigationEntry("新增 · 待试用","BAT新增动作","BAT 自动化 停止 服务 结束 进程 EXE 选择 重命名 文件 文件夹", "0.6.7","共享原BAT编辑器：选EXE结束同名进程、只读选择服务、文件/文件夹重命名。"),

@@ -136,3 +136,31 @@ function Invoke-ITAppTraffic([string]$operation,[string]$value,[UInt64]$bits=0) 
   }
  }finally{if($held){$mutex.ReleaseMutex()};$mutex.Dispose()}
 }
+
+# Read-only enumeration; mutation still uses the exact per-path ownership checks above.
+function Write-ITTrafficInventoryRow([string]$kind,[string]$path,[string]$rate,[string]$state,[string]$detail) {
+ $fields=@($kind,$path,$rate,$state,$detail)|ForEach-Object {[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($_))}
+ Write-Output ('ITRESTRICT|'+($fields -join '|'))
+}
+function Get-ITTrafficInventory {
+ $policy=$null;$rows=@();$out=@()
+ try{
+  $policy=New-ITTrafficFirewall;$groups=@{}
+  $rows=@(Get-ITTrafficFirewallRows $policy 'WinForms.AppBlock.v1.')
+  foreach($row in $rows){$path=Get-ITTrafficPath ([string]$row.ApplicationName);$prefix='WinForms.AppBlock.v1.'+(Get-ITTrafficKey $path)+'.';Assert-ITTrafficOwnedRule $row $path $prefix;if(-not $groups.ContainsKey($path)){$groups[$path]=@()};$groups[$path]+=,$row}
+  foreach($path in $groups.Keys){$items=@($groups[$path]);if($items.Count -gt 2 -or @($items|Group-Object Name|Where-Object {$_.Count -gt 1}).Count){throw '本工具防火墙规则重复/异常，拒绝批量操作'};$on=@($items|Where-Object {$_.Enabled}).Count;$state=if($items.Count -eq 2 -and $on -eq 2){'on'}elseif($on -eq 0){'off'}else{'partial'};$out+=@(Write-ITTrafficInventoryRow 'Firewall' $path '' $state ('规则='+$items.Count+'/2；启用='+$on+'；实际流量未测'))}
+  $out;Write-ITTrafficInventoryRow 'Status' 'Firewall' '' 'ok' ''
+ }catch{Write-ITTrafficInventoryRow 'Status' 'Firewall' '' 'error' $_.Exception.Message}finally{foreach($row in $rows){Release-ITTrafficCom $row};Release-ITTrafficCom $policy}
+ try{
+  Assert-ITTrafficQosCommands $true;$out=@();$seen=@{}
+  foreach($row in @(Get-ITTrafficQos)){
+   if(-not ([string]$row.Name).StartsWith('WinForms.AppUpload.v1.',[StringComparison]::OrdinalIgnoreCase)){continue}
+   $path=Get-ITTrafficPath ([string]$row.AppPathNameMatchCondition);$name='WinForms.AppUpload.v1.'+(Get-ITTrafficKey $path);Assert-ITTrafficOwnedQos $row $name $path
+   if($seen.ContainsKey($name)){throw '本工具QoS策略重复，拒绝批量操作'};$seen[$name]=$true
+   $bits=[UInt64]$row.ThrottleRateAction;if($bits -lt 10000 -or $bits -gt 100000000000 -or $bits%10000 -ne 0){throw '本工具QoS速率超出可恢复范围，拒绝批量操作'}
+   $rate=([decimal]$bits/1000000).ToString([Globalization.CultureInfo]::InvariantCulture)
+   $out+=@(Write-ITTrafficInventoryRow 'Upload' $path $rate 'on' '临时上传限速；重启失效；实际流量未测')
+  }
+  $out;Write-ITTrafficInventoryRow 'Status' 'Upload' '' 'ok' ''
+ }catch{Write-ITTrafficInventoryRow 'Status' 'Upload' '' 'error' $_.Exception.Message}
+}

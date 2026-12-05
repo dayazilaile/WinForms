@@ -18,12 +18,14 @@ jobs:
           cmd.exe /d /c 'Build_Only.bat --no-pause'
           if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
           $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-          & $csc /nologo /codepage:65001 /out:build\ApplicationWfpNativeSmoke.exe /reference:build\WinForms.exe /reference:System.Core.dll tests\ApplicationWfpNativeSmoke.cs
-          if ($LASTEXITCODE -ne 0) { throw 'Native probe compilation failed' }
-          & .\build\ApplicationWfpNativeSmoke.exe
-          $probeExit = $LASTEXITCODE
-          if (Test-Path build\wfp-native-smoke.txt) { Get-Content build\wfp-native-smoke.txt | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY }
-          if ($probeExit -ne 0) { throw 'Rollback-only native WFP probe failed; read job summary' }
+          foreach ($platform in @('anycpu','x86')) {
+            & $csc /nologo /codepage:65001 /platform:$platform /out:build\ApplicationWfpNativeSmoke.exe /reference:build\WinForms.exe /reference:System.Core.dll tests\ApplicationWfpNativeSmoke.cs
+            if ($LASTEXITCODE -ne 0) { throw 'Native probe compilation failed' }
+            & .\build\ApplicationWfpNativeSmoke.exe
+            $probeExit = $LASTEXITCODE
+            if (Test-Path build\wfp-native-smoke.txt) { Get-Content build\wfp-native-smoke.txt | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY }
+            if ($probeExit -ne 0) { throw ('Rollback-only native WFP probe failed: '+$platform) }
+          }
       - name: Compile with Windows Framework csc and run tests
         shell: powershell
         run: |
@@ -52,6 +54,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Traffic generation checks failed' }
           & .\tests\Run-ApplicationWfp.ps1
           & .\tests\Run-ApplicationTraffic.ps1
+          foreach ($name in @('ApplicationRestrictionTests','NoLogBatTests')) {
+            & $csc /nologo /codepage:65001 "/out:build\$name.exe" /reference:build\WinForms.exe /reference:System.Core.dll "tests\$name.cs"
+            if ($LASTEXITCODE -ne 0) { throw ($name+' compilation failed') }
+            & (Join-Path 'build' ($name+'.exe'))
+            if ($LASTEXITCODE -ne 0) { throw ($name+' failed') }
+          }
+          & .\tests\Run-NoLogBat.ps1
+          Write-Output '::notice title=Restriction manager and BAT privacy regression::PASS owned-rule inventory/merge/toggle and both BAT engines runtime with blocked Logs path; no runtime log files'
           Write-Output '::notice title=WFP and active-profile regression::PASS Windows x86 and AnyCPU layouts/models, embedded C# Add-Type, both BAT engines and active-profile firewall mocks'
           } catch {
             $detail = ($_ | Out-String).Replace('%','%25').Replace("`r",'').Replace("`n",'%0A')

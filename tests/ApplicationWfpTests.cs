@@ -70,13 +70,20 @@ class ApplicationWfpTests
         var folder=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"generated-wfp");Directory.CreateDirectory(folder);
         foreach(var engine in new[]{BatInputEngine.SendInput,BatInputEngine.Legacy}){
             var steps=new List<AutoStep>{new AutoStep{Type=ApplicationTrafficService.WfpBlock,A=path},new AutoStep{Type=ApplicationTrafficService.WfpUnblock,A=path}};string script=AutomationService.MakeScript(steps,engine,0,false);
-            Check(script.Contains("function Initialize-ITWfp")&&script.Contains("class NativeWfpBackend")&&script.Contains("'WFP禁止应用联网'")&&script.Contains("Write-ITNetworkAudit"),"Both engines embed canonical native WFP source and portable audit: "+engine);
+            Check(script.Contains("function Initialize-ITWfp")&&script.Contains("class NativeWfpBackend")&&script.Contains("'WFP禁止应用联网'")&&!script.Contains("Write-ITNetworkAudit"),"Both engines embed canonical native WFP source without BAT audit logs: "+engine);
             File.WriteAllText(Path.Combine(folder,engine+".ps1"),script,new UTF8Encoding(true));AutomationService.ExportBat(Path.Combine(folder,engine+".bat"),steps,new AutoWorkflowSettings{Engine=engine,StartupDelaySeconds=0,RunAsAdministrator=false,DeleteOnSuccess=false,HideConsole=false});Check(File.Exists(Path.Combine(folder,engine+".bat")),"WFP exports as one BAT without a companion executable: "+engine);
         }
         File.WriteAllText(Path.Combine(folder,"loader.ps1"),ApplicationTrafficService.LoadHelper(true),new UTF8Encoding(true));
         Check(!ApplicationTrafficService.LoadHelper(false).Contains("class NativeWfpBackend"),"Unrelated old operations do not embed WFP native source");
         string source=ApplicationTrafficService.LoadWfpSource();Check(!source.Contains("Process.Start")&&!source.Contains(".StartType")&&!source.Contains("Set-NetFirewall")&&!source.Contains("StartService"),"Native WFP layer contains no child-process launch, service-start or global-firewall toggles");
         string sourcePath=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Scripts","ApplicationWfp.cs");byte[] old=File.ReadAllBytes(sourcePath);try{File.AppendAllText(sourcePath,"\n// tamper\n");Reject(()=>ApplicationTrafficService.LoadWfpSource(),"Canonical WFP source integrity checked before export");}finally{File.WriteAllBytes(sourcePath,old);}
+        var inventoryRules=new System.Collections.Generic.List<WfpRule>();for(int layer=0;layer<4;layer++)inventoryRules.Add(WfpPolicy.Create(path,layer,new byte[]{1,2,3,4}));
+        var listing=WfpPolicy.Inventory(inventoryRules);Check(listing.Count==1&&listing[0].Count==4&&listing[0].Enabled==4,"Read-only inventory groups exact owned four-layer filters by EXE");
+        inventoryRules[0].Flags|=0x20;listing=WfpPolicy.Inventory(inventoryRules);Check(listing[0].Enabled==3,"Inventory distinguishes disabled filters without claiming complete block");
+        var alien=Clone(inventoryRules[0]);alien.SubLayer=Guid.NewGuid();listing=WfpPolicy.Inventory(new[]{alien});Check(listing.Count==0,"Other WFP sublayers are never management targets");
+        var altered=Clone(inventoryRules[1]);altered.Action=0;Reject(()=>WfpPolicy.Inventory(new[]{altered}),"Modified owned-namespace rule refuses bulk inventory");
+        Reject(()=>WfpPolicy.Inventory(new[]{inventoryRules[1],inventoryRules[1]}),"Duplicate filter keys never produce a trusted list");
+        altered=Clone(inventoryRules[1]);altered.Data=Encoding.UTF8.GetBytes("foreign|"+path+"|fake");Reject(()=>WfpPolicy.Inventory(new[]{altered}),"Foreign provider data in private sublayer is not adopted");
         Console.WriteLine("APPLICATION WFP TOTAL PASS "+passed);return 0;
     }catch(Exception ex){Console.Error.WriteLine(ex);return 1;}}
 }

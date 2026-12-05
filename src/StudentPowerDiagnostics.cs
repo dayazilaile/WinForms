@@ -44,45 +44,23 @@ namespace WinForms
 setlocal EnableExtensions DisableDelayedExpansion
 set ""SP_SYSTEM=%SystemRoot%\System32""
 if exist ""%SystemRoot%\Sysnative\sc.exe"" set ""SP_SYSTEM=%SystemRoot%\Sysnative""
-set ""SP_DIR=%~dp0Logs""
-if not exist ""%SP_DIR%"" mkdir ""%SP_DIR%""
-if not exist ""%SP_DIR%"" (
- echo [ERROR] Script-directory Logs is not writable. No fallback is used.
- pause
- exit /b 1
-)
-set ""SP_LOG=%SP_DIR%\RemotePower-%COMPUTERNAME%.txt""
-set ""SP_RIGHTS=%SP_DIR%\RemotePower-%COMPUTERNAME%-rights.inf""
->>""%SP_LOG%"" echo ===== Read-only remote power check: %DATE% %TIME% =====
-if errorlevel 1 (
- echo [ERROR] Could not write the local diagnostic log. No settings changed.
- pause
- exit /b 1
-)
-ver >>""%SP_LOG%"" 2>&1
-""%SP_SYSTEM%\hostname.exe"" >>""%SP_LOG%"" 2>&1
-""%SP_SYSTEM%\whoami.exe"" /user >>""%SP_LOG%"" 2>&1
-""%SP_SYSTEM%\whoami.exe"" /priv >>""%SP_LOG%"" 2>&1
-""%SP_SYSTEM%\ipconfig.exe"" /all >>""%SP_LOG%"" 2>&1
-""%SP_SYSTEM%\tzutil.exe"" /g >>""%SP_LOG%"" 2>&1
-""%SP_SYSTEM%\sc.exe"" query RpcSs >>""%SP_LOG%"" 2>&1
-""%SP_SYSTEM%\sc.exe"" query RpcEptMapper >>""%SP_LOG%"" 2>&1
-""%SP_SYSTEM%\sc.exe"" query LanmanWorkstation >>""%SP_LOG%"" 2>&1
-""%SP_SYSTEM%\sc.exe"" query LanmanServer >>""%SP_LOG%"" 2>&1
-""%SP_SYSTEM%\sc.exe"" query RemoteRegistry >>""%SP_LOG%"" 2>&1
-""%SP_SYSTEM%\netstat.exe"" -ano -p tcp | ""%SP_SYSTEM%\findstr.exe"" /R /C:"":135 "" /C:"":445 "" >>""%SP_LOG%"" 2>&1
-""%SP_SYSTEM%\netsh.exe"" advfirewall show currentprofile >>""%SP_LOG%"" 2>&1
->>""%SP_LOG%"" echo Local policy export below needs local administrator rights. It does not prove the teacher's remote rights.
-""%SP_SYSTEM%\secedit.exe"" /export /cfg ""%SP_RIGHTS%"" /areas USER_RIGHTS /log ""%SP_DIR%\RemotePower-%COMPUTERNAME%-secedit.log"" /quiet >>""%SP_LOG%"" 2>&1
-set ""SP_CODE=%ERRORLEVEL%""
->>""%SP_LOG%"" echo User-rights export exit code: %SP_CODE%
-if not ""%SP_CODE%""==""0"" goto rights_unread
-""%SP_SYSTEM%\findstr.exe"" /I /B /C:""SeRemoteShutdownPrivilege"" ""%SP_RIGHTS%"" >>""%SP_LOG%"" 2>&1
-:rights_unread
->>""%SP_LOG%"" echo End of read-only collection. Missing/denied fields remain unknown. No services or security rules changed.
-echo Read-only collection finished. No shutdown/restart was sent and no configuration was repaired.
-echo Results: ""%SP_LOG%""
-echo Use an authorized local administrator for a complete rights export. Keep this folder's Logs.
+echo ===== Read-only remote power check: %DATE% %TIME% =====
+ver
+""%SP_SYSTEM%\hostname.exe""
+""%SP_SYSTEM%\whoami.exe"" /user
+""%SP_SYSTEM%\whoami.exe"" /priv
+""%SP_SYSTEM%\ipconfig.exe"" /all
+""%SP_SYSTEM%\tzutil.exe"" /g
+""%SP_SYSTEM%\sc.exe"" query RpcSs
+""%SP_SYSTEM%\sc.exe"" query RpcEptMapper
+""%SP_SYSTEM%\sc.exe"" query LanmanWorkstation
+""%SP_SYSTEM%\sc.exe"" query LanmanServer
+""%SP_SYSTEM%\sc.exe"" query RemoteRegistry
+""%SP_SYSTEM%\netstat.exe"" -ano -p tcp | ""%SP_SYSTEM%\findstr.exe"" /R /C:"":135 "" /C:"":445 ""
+""%SP_SYSTEM%\netsh.exe"" advfirewall show currentprofile
+echo Collection finished. Missing/denied commands remain unknown, not successful.
+echo whoami /priv shows only this token; local policy assignments were not exported.
+echo No shutdown/restart or configuration changes. Results are console-only; no tool log is created.
 pause
 exit /b 0
 ".Replace("\r\n","\n").Replace("\n","\r\n");

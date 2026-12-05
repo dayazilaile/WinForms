@@ -127,8 +127,8 @@ Write-Output 'PASS bounded checks fixture'
     {
         string helper=(string)typeof(AutomationService).GetField("NetworkAuditHelper",BindingFlags.NonPublic|BindingFlags.Static).GetRawConstantValue();
         string basic=AutomationService.MakeScript(new List<AutoStep>{S("等待毫秒","1")},BatInputEngine.SendInput,0,false),network=AutomationService.MakeScript(new List<AutoStep>{S("随机设置 IPv4","自动有线","192.0.2","192.0.2.254|结束脚本")},BatInputEngine.SendInput,0,false);
-        Check(!basic.Contains("network-operations-v1.tsv")&&network.Contains("network-operations-v1.tsv"),"Network audit is generated only for network actions; basic input workflows retain their file-free behavior");
-        Check(network.Contains("Write-ITNetworkAudit '开始'")&&network.Contains("'10秒观察通过'")&&network.Contains("$itNetworkError.Exception.Message"),"Network workflows record before/after/failure including finish-immediately mode");
+        Check(!basic.Contains("network-operations-v1.tsv")&&!network.Contains("network-operations-v1.tsv"),"BAT network and basic workflows do not embed a log writer");
+        Check(!network.Contains("Write-ITNetworkAudit")&&network.Contains("10秒观察通过")&&network.Contains("function Write-ITNetworkEvent([string]$detail) { Write-Host $detail }"),"BAT network progress is console-only including finish-immediately mode");
         string dir=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"generated-tests");Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir,"network-audit-fixture.ps1"),@"$ErrorActionPreference='Stop'
 __HELPER__

@@ -15,7 +15,7 @@ namespace WinForms
         private void BuildApplicationTraffic()
         {
             FlowLayoutPanel bar;Label state;
-            var root=Workspace("应用联网与上传限速 · 待试用","v0.6.10 · 默认WFP原生禁网（无需开启Windows防火墙）；禁网可拦入站/出站，限速仅上传，不提供下载/双向限速",out bar,out state);
+            var root=Workspace("应用联网与上传限速 · 待试用","v0.6.11 · 默认WFP原生禁网（无需开启Windows防火墙）；禁网可拦入站/出站，限速仅上传，不提供下载/双向限速",out bar,out state);
             var path=WorkspaceInput(bar,"应用EXE完整路径（运行电脑上的实际路径）","",430);path.Name="applicationTrafficPath";
             var choose=WorkspaceButton(bar,"选择应用EXE",false);choose.Name="chooseApplicationTrafficExe";
             var operation=new ComboBox{Width=180,DropDownStyle=ComboBoxStyle.DropDownList,Margin=new Padding(0,23,12,0),Name="applicationTrafficOperation"};operation.Items.AddRange(ApplicationTrafficService.Actions);operation.SelectedIndex=0;bar.Controls.Add(operation);
@@ -43,8 +43,8 @@ namespace WinForms
                 finally{running=false;if(!bar.IsDisposed)bar.Enabled=true;}
             };
             inspect.Click+=async delegate{await run(ApplicationTrafficService.Status);};wfpInspect.Click+=async delegate{await run(ApplicationTrafficService.WfpStatus);};apply.Click+=async delegate{await run(operation.Text);};
-            export.Click+=delegate{try{var step=new AutoStep{Type=operation.Text,A=ApplicationTrafficService.PathValue(path.Text),B=operation.Text==ApplicationTrafficService.Limit?rate.Text.Trim():"",C=""};ApplicationTrafficService.Check(step);if(applicationTrafficExporter!=null){applicationTrafficExporter(step);state.Text="已交给BAT导出处理，没有执行规则修改。";return;}using(var file=new SaveFileDialog{InitialDirectory=Paths.BaseDir,Filter="BAT脚本|*.bat",FileName=step.Type+".bat",OverwritePrompt=true})if(file.ShowDialog(this)==DialogResult.OK){AutomationService.ExportBat(file.FileName,new List<AutoStep>{step},new AutoWorkflowSettings{RunAsAdministrator=true,DeleteOnSuccess=false,HideConsole=false,StartupDelaySeconds=0,DiagnosticMode=false});state.Text="已生成单个BAT；运行时核对目标路径/权限/组件，日志在BAT目录的Logs。没有在当前电脑执行。";}}catch(Exception ex){state.Text="导出未完成："+ex.Message;}};
-            state.Text="v0.6.10 待试用；尚未检测组件、未修改设置。系统原生方案不提供双向限速。";
+            export.Click+=delegate{try{var step=new AutoStep{Type=operation.Text,A=ApplicationTrafficService.PathValue(path.Text),B=operation.Text==ApplicationTrafficService.Limit?rate.Text.Trim():"",C=""};ApplicationTrafficService.Check(step);if(applicationTrafficExporter!=null){applicationTrafficExporter(step);state.Text="已交给BAT导出处理，没有执行规则修改。";return;}using(var file=new SaveFileDialog{InitialDirectory=Paths.BaseDir,Filter="BAT脚本|*.bat",FileName=step.Type+".bat",OverwritePrompt=true})if(file.ShowDialog(this)==DialogResult.OK){AutomationService.ExportBat(file.FileName,new List<AutoStep>{step},new AutoWorkflowSettings{RunAsAdministrator=true,DeleteOnSuccess=false,HideConsole=false,StartupDelaySeconds=0,DiagnosticMode=false});state.Text="已生成单个BAT；运行时核对目标路径/权限/组件，结果仅在控制台显示，不生成运行日志。没有在当前电脑执行。";}}catch(Exception ex){state.Text="导出未完成："+ex.Message;}};
+            state.Text="v0.6.11 待试用；尚未检测组件、未修改设置。系统原生方案不提供双向限速。";
         }
     }
 }

@@ -27,6 +27,10 @@ namespace WinForms
         void Begin();bool EnsureNamespace(bool create);WfpRule Find(Guid key);
         void Add(WfpRule rule);void Delete(Guid key);void Commit();void Abort();
     }
+    public sealed class WfpInventoryItem
+    {
+        public string Path;public int Count,Enabled;
+    }
     public static class WfpPolicy
     {
         public static readonly Guid Provider=Guid.Empty,SubLayer=new Guid("3dd5ac4b-2237-4fc7-a8c3-f7f89440b773"),AppCondition=new Guid("d78e1e87-8644-4ea5-9437-d809ecefc971");
@@ -114,9 +118,29 @@ namespace WinForms
             for(int i=0;i<4;i++){var rule=backend.Find(Key(path,i));if(rule==null){text.AppendLine(LayerNames[i]+"：无本工具过滤器");continue;}Validate(rule,path,i,null);count++;text.AppendLine(LayerNames[i]+"：本工具持久阻止过滤器 "+rule.Key.ToString("D")+"；状态="+(((rule.Flags&0x20)!=0)?"被系统停用":"未标记停用（未实测流量）")+"；Flags=0x"+rule.Flags.ToString("X8"));}
             if(count>0&&!ns)throw new InvalidDataException("存在过滤器但命名空间不完整。");text.AppendLine("本工具该路径过滤器："+count+"/4"+(count>0&&count<4?"（不完整，请检查/恢复后重设）":""));return text.ToString();
         }
+        public static System.Collections.Generic.List<WfpInventoryItem> Inventory(System.Collections.Generic.IEnumerable<WfpRule> filters)
+        {
+            var groups=new System.Collections.Generic.Dictionary<string,WfpInventoryItem>(StringComparer.OrdinalIgnoreCase);
+            var keys=new System.Collections.Generic.HashSet<Guid>();
+            foreach(var rule in filters){
+                if(rule==null||rule.SubLayer!=SubLayer)continue;
+                if(rule.Data==null)throw new InvalidDataException("本工具子层过滤器没有归属数据，列表未确认。");
+                string[] parts=new UTF8Encoding(false,true).GetString(rule.Data).Split('|');
+                if(parts.Length!=3||parts[0]!=Marker)throw new InvalidDataException("本工具子层存在归属异常过滤器，拒绝批量操作。");
+                string path=PathValue(parts[1]);int layer=Array.IndexOf(Layers,rule.Layer);
+                if(layer<0)throw new InvalidDataException("本工具子层存在未知层，拒绝批量操作。");
+                Validate(rule,path,layer,null);
+                if(!keys.Add(rule.Key))throw new InvalidDataException("WFP枚举返回重复过滤器，列表未确认。");
+                WfpInventoryItem item;if(!groups.TryGetValue(path,out item)){item=new WfpInventoryItem{Path=path};groups.Add(path,item);}
+                item.Count++;if((rule.Flags&0x20)==0)item.Enabled++;
+            }
+            return new System.Collections.Generic.List<WfpInventoryItem>(groups.Values);
+        }
     }
     public static class WfpNativeApi
     {
+        public static System.Collections.Generic.List<WfpInventoryItem> Inventory()
+        {Platform();using(var backend=new NativeWfpBackend()){backend.EnsureNamespace(false);return WfpPolicy.Inventory(backend.EnumerateOwned());}}
         private static void Platform()
         {if(Environment.OSVersion.Platform!=PlatformID.Win32NT)throw new PlatformNotSupportedException("WFP需要Windows原生组件。");using(var bfe=new ServiceController("BFE")){if(bfe.Status!=ServiceControllerStatus.Running)throw new InvalidOperationException("BFE未运行；未自动开启服务，WFP不可用。");}}
         public static string Apply(string path,bool remove)
@@ -162,10 +186,28 @@ namespace WinForms
         {
             IntPtr pointer=IntPtr.Zero;try{
                 uint status=Native.FwpmFilterGetByKey0(engine,ref key,out pointer);if(status==0x80320003)return null;Check(status,"读取指定WFP过滤器");var filter=Read<FilterNative>(pointer);
-                var rule=new WfpRule{Key=filter.key,Layer=filter.layer,Provider=filter.provider==IntPtr.Zero?Guid.Empty:Read<Guid>(filter.provider),SubLayer=filter.subLayer,Flags=filter.flags,Action=filter.action.type,ActionKey=filter.action.key,ConditionCount=filter.count,Weight=filter.weight.type==4&&filter.weight.value!=IntPtr.Zero?unchecked((ulong)Marshal.ReadInt64(filter.weight.value)):0,PlainContext=filter.context.raw==0&&filter.reserved==IntPtr.Zero,Name=Marshal.PtrToStringUni(filter.display.name),Description=Marshal.PtrToStringUni(filter.display.description),Data=ReadBlob(filter.data)};
-                if(filter.count==1&&filter.conditions!=IntPtr.Zero){var condition=Read<ConditionNative>(filter.conditions);rule.ConditionKey=condition.key;rule.MatchType=condition.match;rule.ValueType=condition.value.type;if(condition.value.type==12&&condition.value.value!=IntPtr.Zero)rule.AppId=ReadBlob(Read<Blob>(condition.value.value));}
-                return rule;
+                return ReadRule(filter);
             }finally{Free(ref pointer);}
+        }
+        private static WfpRule ReadRule(FilterNative filter)
+        {
+            var rule=new WfpRule{Key=filter.key,Layer=filter.layer,Provider=filter.provider==IntPtr.Zero?Guid.Empty:Read<Guid>(filter.provider),SubLayer=filter.subLayer,Flags=filter.flags,Action=filter.action.type,ActionKey=filter.action.key,ConditionCount=filter.count,Weight=filter.weight.type==4&&filter.weight.value!=IntPtr.Zero?unchecked((ulong)Marshal.ReadInt64(filter.weight.value)):0,PlainContext=filter.context.raw==0&&filter.reserved==IntPtr.Zero,Name=Marshal.PtrToStringUni(filter.display.name),Description=Marshal.PtrToStringUni(filter.display.description),Data=ReadBlob(filter.data)};
+            if(filter.count==1&&filter.conditions!=IntPtr.Zero){var condition=Read<ConditionNative>(filter.conditions);rule.ConditionKey=condition.key;rule.MatchType=condition.match;rule.ValueType=condition.value.type;if(condition.value.type==12&&condition.value.value!=IntPtr.Zero)rule.AppId=ReadBlob(Read<Blob>(condition.value.value));}
+            return rule;
+        }
+        public System.Collections.Generic.List<WfpRule> EnumerateOwned()
+        {
+            var result=new System.Collections.Generic.List<WfpRule>();IntPtr handle=IntPtr.Zero;
+            Check(Native.FwpmFilterCreateEnumHandle0(engine,IntPtr.Zero,out handle),"创建WFP只读枚举");
+            try{uint total=0;while(true){IntPtr entries=IntPtr.Zero;uint count=0;
+                try{Check(Native.FwpmFilterEnum0(engine,handle,256,out entries,out count),"枚举WFP过滤器");
+                    if(count>256||count>0&&entries==IntPtr.Zero)throw new InvalidDataException("WFP枚举长度/指针异常。");
+                    total+=count;if(total>100000)throw new InvalidDataException("WFP规则过多，列表未确认，未执行批量操作。");
+                    for(int i=0;i<(int)count;i++){var filter=Read<FilterNative>(Marshal.ReadIntPtr(entries,i*IntPtr.Size));if(filter.subLayer==WfpPolicy.SubLayer){var rule=ReadRule(filter);WfpPolicy.Inventory(new[]{rule});result.Add(rule);if(result.Count>20000)throw new InvalidDataException("本工具WFP规则过多，列表未确认。");}}
+                    if(count==0)break;
+                }finally{Free(ref entries);}
+            }}finally{if(handle!=IntPtr.Zero)Native.FwpmFilterDestroyEnumHandle0(engine,handle);}
+            return result;
         }
         public void Add(WfpRule rule)
         {
@@ -201,6 +243,9 @@ namespace WinForms
         private static class Native
         {
             private const string Dll="fwpuclnt.dll";
+            [DllImport(Dll,ExactSpelling=true)][DefaultDllImportSearchPaths(DllImportSearchPath.System32)]internal static extern uint FwpmFilterCreateEnumHandle0(IntPtr handle,IntPtr template,out IntPtr enumeration);
+            [DllImport(Dll,ExactSpelling=true)][DefaultDllImportSearchPaths(DllImportSearchPath.System32)]internal static extern uint FwpmFilterEnum0(IntPtr handle,IntPtr enumeration,uint requested,out IntPtr entries,out uint count);
+            [DllImport(Dll,ExactSpelling=true)][DefaultDllImportSearchPaths(DllImportSearchPath.System32)]internal static extern uint FwpmFilterDestroyEnumHandle0(IntPtr handle,IntPtr enumeration);
             [DllImport(Dll,CharSet=CharSet.Unicode,ExactSpelling=true)][DefaultDllImportSearchPaths(DllImportSearchPath.System32)]internal static extern uint FwpmEngineOpen0(string server,uint auth,IntPtr identity,IntPtr session,out IntPtr handle);
             [DllImport(Dll,ExactSpelling=true)][DefaultDllImportSearchPaths(DllImportSearchPath.System32)]internal static extern uint FwpmEngineClose0(IntPtr handle);
             [DllImport(Dll,ExactSpelling=true)][DefaultDllImportSearchPaths(DllImportSearchPath.System32)]internal static extern uint FwpmTransactionBegin0(IntPtr handle,uint flags);

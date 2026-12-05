@@ -25,7 +25,10 @@ class ApplicationWfpNativeSmoke
                         var requested=WfpPolicy.Create(fixture,i,appId);backend.Add(requested);var actual=backend.Find(requested.Key);
                         if(i==0)nativeReturn=actual==null?"filter=null":"Flags=0x"+actual.Flags.ToString("X8")+";ActionKey="+actual.ActionKey+";PlainContext="+actual.PlainContext;report.AppendLine("Requested: "+WfpPolicy.Describe(requested));report.AppendLine("Actual: "+WfpPolicy.Describe(actual));WfpPolicy.Validate(actual,fixture,i,appId,true);
                     }
-                    report.AppendLine("PASS actual Windows four-layer add/readback inside rollback-only transaction");
+                    var inventory=WfpPolicy.Inventory(backend.EnumerateOwned());bool located=false;
+                    foreach(var item in inventory)if(String.Equals(item.Path,fixture,StringComparison.OrdinalIgnoreCase)&&item.Count==4&&item.Enabled==4)located=true;
+                    if(!located)throw new Exception("Native inventory did not return the exact four-layer fixture");
+                    report.AppendLine("PASS actual Windows four-layer add/readback and read-only inventory inside rollback-only transaction");
                 }finally{if(begun){backend.Abort();report.AppendLine("Rollback requested successfully");}}
                 for(int i=0;i<4;i++)if(backend.Find(WfpPolicy.Key(fixture,i))!=null)throw new Exception("Fixture filter remains after rollback; inspect exact fixture keys in report");
                 report.AppendLine("PASS rollback leaves all four fixture keys absent");
@@ -33,7 +36,7 @@ class ApplicationWfpNativeSmoke
             code=0;
         }catch(Exception ex){report.AppendLine("NATIVE WFP CHECK FAILED: "+ex);}
         finally{try{if(Directory.Exists(root))Directory.Delete(root,true);}catch(Exception ex){report.AppendLine("Fixture cleanup: "+ex.Message);}File.WriteAllText(reportFile,report.ToString(),Encoding.UTF8);Console.WriteLine(report);}
-        if(code==0)Console.WriteLine("::notice title=Native WFP roundtrip::PASS actual Windows add/readback and rollback; "+nativeReturn);else Console.WriteLine("::error title=Native WFP roundtrip::"+report.ToString().Replace("%","%25").Replace("\r","").Replace("\n","%0A"));
+        if(code==0)Console.WriteLine("::notice title=Native WFP roundtrip::PASS actual Windows add/readback, inventory and rollback; "+nativeReturn);else Console.WriteLine("::error title=Native WFP roundtrip::"+report.ToString().Replace("%","%25").Replace("\r","").Replace("\n","%0A"));
         return code;
     }
 }

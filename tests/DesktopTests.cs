@@ -254,7 +254,7 @@ $folder=Join-Path $PSScriptRoot 'portable backup [test]'
 try {
  $env:IT_TOOLKIT_BAT=Join-Path $folder '网络 O''Reilly.bat'
  Backup-Net
- $files=@([IO.Directory]::GetFiles((Join-Path $folder 'Logs')))
+ $files=@([IO.Directory]::GetFiles((Join-Path (Join-Path $folder 'Backups') 'Network')))
  if($files.Count -ne 1 -or [IO.File]::ReadAllText($files[0]) -notmatch 'harmless fixture'){throw 'Backup not stored beside BAT'}
  'PASS portable network backup fixture'
 }finally{[IO.Directory]::Delete($folder,$true)}
@@ -334,7 +334,7 @@ Has '网络/Legacy adapter/IPv6' '2001:db8::9'
         var fields=new Dictionary<string,string>{{"系统/名称","Legacy OS"},{"CPU/1/型号","Legacy CPU"}};string report=InspectionService.Serialize(fields);Check(report.StartsWith("# WinForms configuration report")&&InspectionService.Parse(report.Replace(InspectionService.Header,InspectionService.LegacyHeader))["CPU/1/型号"]=="Legacy CPU","New configuration report uses WinForms and still reads the original report header");
         string compact=InspectionService.ExportConfiguration(report);Check(InspectionService.Parse(compact.Replace(InspectionService.CompactHeader,InspectionService.LegacyCompactHeader)).Count>0,"Compact reports exported under the original brand remain readable");
         string standard=SoftwareBaselineService.Serialize(new[]{new SoftwareBaselineEntry{Name="Editor",Publisher="Vendor"}});Check(standard.StartsWith("# WinForms Software Baseline")&&SoftwareBaselineService.Parse(standard.Replace(SoftwareBaselineService.Header,SoftwareBaselineService.LegacyHeader)).Single().Name=="Editor","Renamed software standards preserve original-brand imports");
-        var assembly=typeof(ProductInfo).Assembly;Check(assembly.GetName().Name=="WinForms"&&ProductInfo.Version=="0.6.10"&&((System.Reflection.AssemblyProductAttribute)Attribute.GetCustomAttribute(assembly,typeof(System.Reflection.AssemblyProductAttribute))).Product=="WinForms","Window product metadata and renamed executable agree on WinForms 0.6.10");
+        var assembly=typeof(ProductInfo).Assembly;Check(assembly.GetName().Name=="WinForms"&&ProductInfo.Version=="0.6.11"&&((System.Reflection.AssemblyProductAttribute)Attribute.GetCustomAttribute(assembly,typeof(System.Reflection.AssemblyProductAttribute))).Product=="WinForms","Window product metadata and renamed executable agree on WinForms 0.6.11");
     }
     static int Main(){try{UsbCapabilities();
         Reports();Software();Baseline();CleanupScripts();TemplateIntegrity();Uninstall();Compatibility();AuditLog();BrandingCompatibility();DefaultAssociations();

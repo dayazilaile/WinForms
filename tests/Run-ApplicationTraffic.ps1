@@ -114,6 +114,23 @@ try{
  Assert-Traffic ($script:policy.Rules.Rows.Count -eq 0) 'Dispatcher releases its mutex so the following restore can run'
  $read=Invoke-ITAppTraffic '检测应用网络组件' '' 0
  Assert-Traffic ($read.Contains('下载/双向限速') -and $read.Contains('仅检测')) 'Read-only inspection reports feature boundary without requesting admin'
+ # Inventory must be read-only and refuse modified rules before returning actionable rows.
+ $script:policy=New-TrafficPolicy;$script:qos=@();$script:qosAvailable=$true
+ $null=Invoke-ITTrafficBlock $script:application $false
+ $null=Invoke-ITTrafficLimit $script:application 1250000 $false
+ $script:policy.Rules.Rows[0].Enabled=$false;$adds=$script:policy.Rules.Adds;$removes=$script:policy.Rules.Removes;$qAdds=$script:qosAdds;$qRemoves=$script:qosRemoves
+ function Read-InventoryCells($lines){return @($lines|Where-Object {$_ -like 'ITRESTRICT|*'}|ForEach-Object {$parts=$_.Split('|');,@($parts[1..5]|ForEach-Object {[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($_))})})}
+ $inventory=@(Read-InventoryCells @(Get-ITTrafficInventory))
+ Assert-Traffic (@($inventory|Where-Object {$_[0] -eq 'Firewall' -and $_[3] -eq 'partial'}).Count -eq 1) 'Inventory accurately shows partially enabled owned firewall rules'
+ Assert-Traffic (@($inventory|Where-Object {$_[0] -eq 'Upload' -and $_[2] -eq '1.25'}).Count -eq 1) 'Inventory preserves exact owned upload speed for later re-enable'
+ Assert-Traffic ($script:policy.Rules.Adds -eq $adds -and $script:policy.Rules.Removes -eq $removes -and $script:qosAdds -eq $qAdds -and $script:qosRemoves -eq $qRemoves) 'Refreshing inventory changes no rule or policy'
+ $script:policy.Rules.Rows[0].RemoteAddresses='192.0.2.9'
+ $inventory=@(Read-InventoryCells @(Get-ITTrafficInventory))
+ Assert-Traffic (@($inventory|Where-Object {$_[0] -eq 'Status' -and $_[1] -eq 'Firewall' -and $_[3] -eq 'error'}).Count -eq 1 -and @($inventory|Where-Object {$_[0] -eq 'Firewall'}).Count -eq 0) 'Modified firewall scope rejects its whole inventory without adopting unsafe rows'
+ $script:qos[0].Name='ForeignPolicy';$inventory=@(Read-InventoryCells @(Get-ITTrafficInventory))
+ Assert-Traffic (@($inventory|Where-Object {$_[0] -eq 'Upload'}).Count -eq 0) 'Other software upload policies do not appear as controllable rows'
+ $script:qosAvailable=$false;$inventory=@(Read-InventoryCells @(Get-ITTrafficInventory))
+ Assert-Traffic (@($inventory|Where-Object {$_[0] -eq 'Status' -and $_[1] -eq 'Upload' -and $_[3] -eq 'error'}).Count -eq 1) 'Unsupported QoS is explicit, never false complete clearing'
 }finally{[IO.File]::Delete($script:testFile)}
 Write-Output ('APPLICATION TRAFFIC SCRIPT TOTAL PASS '+$script:passed)
 $global:LASTEXITCODE=0
