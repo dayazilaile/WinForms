@@ -110,7 +110,9 @@ class StudentWakeTests
         using(var cancel=new CancellationTokenSource()){rows.Clear();ports.Clear();bool stopped=false;try{await StudentPowerDiagnostics.InspectCore(plan,net,cancel.Token,arp,delegate(string ip,int port,CancellationToken token){ports.Add(port);cancel.Cancel();return Task.FromResult("可连接");},rows.Add);}catch(OperationCanceledException){stopped=true;}Check(stopped&&ports.SequenceEqual(new[]{135})&&rows.Count==0,"Cancellation between diagnostic ports prevents the next connection and a false completed result");}
         var listener=new TcpListener(IPAddress.Loopback,0);listener.Start();int open=((IPEndPoint)listener.LocalEndpoint).Port;
         try{Check((await StudentPowerDiagnostics.Connect("127.0.0.1",open,CancellationToken.None)).Contains("仅TCP"),"Diagnostic transport verifies a real loopback TCP connection without RPC or credentials");}finally{listener.Stop();}
-        Check((await StudentPowerDiagnostics.Connect("127.0.0.1",open,CancellationToken.None)).Contains("不可连接"),"Refused diagnostic connection remains a port failure");
+        // Windows may spend longer retrying loopback than this diagnostic's 1500ms budget.
+        string closed=await StudentPowerDiagnostics.Connect("127.0.0.1",open,CancellationToken.None);
+        Check(closed.StartsWith("不可连接（",StringComparison.Ordinal)||closed=="超时/未响应","Closed diagnostic port is refusal or bounded timeout, never a successful connection; actual="+closed);
         Check(StudentPowerService.ErrorText(53).StartsWith("错误 53：找不到网络路径")&&!StudentPowerService.ErrorText(53).Contains("RPC 服务不可用")&&StudentPowerService.ErrorText(1722).StartsWith("错误 1722："),"Network-path error 53 and RPC error 1722 stay distinct with code before clipped text");
         string script=StudentPowerDiagnostics.LocalCheckScript();
         Check(script.All(c=>c<128)&&script.Contains("%~dp0Logs")&&script.Contains("ipconfig.exe")&&script.Contains("hostname.exe")&&script.Contains("%DATE% %TIME%"),"Local diagnostic script is plain ASCII CMD with device/time identity and script-directory logs");
