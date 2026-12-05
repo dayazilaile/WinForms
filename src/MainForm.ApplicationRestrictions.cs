@@ -44,9 +44,13 @@ namespace WinForms
                 loading=true;grid.Rows[e.RowIndex].Cells[0].Value=item.Enabled;loading=false;if(desired==item.Enabled)return;
                 if(!applicationRestrictionAdmin()){state.Text="未执行：请手动以管理员运行后更改限制。";return;}
                 if(!confirm((desired?"启用":"解除")+"："+item.Method+"\r\n程序："+item.Path+(item.Kind=="Upload"?"\r\n上传上限："+item.Rate+" Mb":"")+"\r\n只更改本工具对应规则；勾选会重新创建限制，取消勾选会移除限制。确认？"))return;
-                busy=true;bar.Enabled=false;grid.Enabled=false;try{if(current!=null)remember(current);string result=await Task.Run(delegate{return ApplicationRestrictionService.Change(item,desired,applicationRestrictionExecutor,applicationRestrictionExists);});outcomes[item.Key]=result;var snapshot=await read();show(snapshot,"操作已返回，请核对列表状态与实际流量");}
-                catch(Exception ex){outcomes[item.Key]="失败或未确认："+ex.Message;try{var snapshot=await read();show(snapshot,outcomes[item.Key]);}catch{state.Text=outcomes[item.Key]+"；列表重读也失败，请重新刷新。";}}
-                finally{busy=false;if(!bar.IsDisposed)bar.Enabled=true;if(!grid.IsDisposed)grid.Enabled=true;}
+                busy=true;bar.Enabled=false;grid.Enabled=false;string failure=null;
+                try{
+                    try{if(current!=null)remember(current);string result=await Task.Run(delegate{return ApplicationRestrictionService.Change(item,desired,applicationRestrictionExecutor,applicationRestrictionExists);});outcomes[item.Key]=result;}
+                    catch(Exception ex){failure="失败或未确认："+ex.Message;outcomes[item.Key]=failure;}
+                    try{var snapshot=await read();show(snapshot,failure??"操作已返回，请核对列表状态与实际流量");}
+                    catch(Exception ex){if(!root.IsDisposed)state.Text=(failure??"操作已返回")+"；列表重读失败，请重新刷新："+ex.Message;}
+                }finally{busy=false;if(!bar.IsDisposed)bar.Enabled=true;if(!grid.IsDisposed)grid.Enabled=true;}
             };
             clear.Click+=async delegate{
                 if(busy)return;if(!applicationRestrictionAdmin()){state.Text="未执行：请手动以管理员运行后解除限制。";return;}
