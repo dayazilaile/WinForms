@@ -32,7 +32,9 @@ class TrialTests
     {
         string proxy=TrialNetworkService.RedactProxy("https://user:secret@proxy.example:8080/private-token/config.pac?token=abc#secret");
         Check(!proxy.Contains("user")&&!proxy.Contains("secret")&&!proxy.Contains("private-token")&&!proxy.Contains("abc")&&proxy.Contains("proxy.example:8080"),"Proxy credentials, paths and query tokens redacted");
-        Check(TrialNetworkService.RedactProxy("http://[::1]:8080")=="http://[::1]:8080"&&TrialNetworkService.RedactProxy(null)=="未设置","IPv6 proxy formatting and missing settings; actual="+TrialNetworkService.RedactProxy("http://[::1]:8080"));
+        proxy=TrialNetworkService.RedactProxy("http://[::1]:8080");
+        Uri ipv6Proxy;IPAddress proxyAddress;
+        Check(Uri.TryCreate(proxy,UriKind.Absolute,out ipv6Proxy)&&ipv6Proxy.Scheme=="http"&&ipv6Proxy.Port==8080&&String.IsNullOrEmpty(ipv6Proxy.UserInfo)&&IPAddress.TryParse(ipv6Proxy.Host.Trim('[',']'),out proxyAddress)&&proxyAddress.Equals(IPAddress.IPv6Loopback)&&TrialNetworkService.RedactProxy(null)=="未设置","IPv6 proxy formatting preserves address and port across Framework URI representations; actual="+proxy);
         Check(TrialNetworkService.RedactProxy("http=u:p@host:3128;https=private:pass@other:8080").Contains("host:3128")&&!TrialNetworkService.RedactProxy("u:p@host").Contains("u:p"),"Non-URI proxy specification redaction");
         proxy=TrialNetworkService.RedactProxy("WinHTTP:\r\nhttps://user:secret@proxy.example/private-token/pac?token=abc\r\nend");
         Check(proxy.Contains("proxy.example")&&!proxy.Contains("secret")&&!proxy.Contains("private-token")&&!proxy.Contains("abc"),"URLs embedded in multiline WinHTTP output are redacted");
