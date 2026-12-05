@@ -1,9 +1,9 @@
 {
   "repository": "https://github.com/dayazilaile/WinForms",
-  "base_tag": "v0.6.10",
-  "base_commit": "6ca7938fd4e6fd50ab3bdab81b225351dc849578",
+  "base_tag": "v0.6.11",
+  "base_commit": "fbbeb4878ee1b0bb5f36996fd51e00146abdad5d",
   "unchanged_sources_sha256": {
-    "src/AutomationService.cs": "22d62bf774bfe6ac3ea5361fde41a92569d8099830b8973feb27d2d4e9218912",
+    "src/AutomationService.cs": "ee983595c7f2ed60749b15bf98322a782d3db94ee2669859cf9bfd33f0701355",
     "src/AutomationFlow.cs": "129a01fdbeaa82e8e75359dcad5906f5482c4eec1e15b74dae7a7666598fc2e4",
     "src/AutomationBlockService.cs": "4ec88def6cc862e907e3f9c7b875e457d2f64396c09102cf2ec0547287e38100",
     "src/MainForm.Automation.cs": "3dd74221e7649908b8cb72d0f5fd063012a6713bba1554d6b78219949b0ddfa1",
@@ -14,15 +14,15 @@
     "src/BatScriptPackage.cs": "8c094ead0672f0d7f53bc31484f83180c3484189bb496699b9d83421aabb57a8",
     "src/AutomationRandomIp.cs": "649132947a6edcffacbb4d5a895b740a55d051991d3f8abca17fa966b5a47a6a",
     "src/WindowsCompatibility.cs": "4ac2d68216709a7b1e80c04aaf8a7b4931c66e7a48b68310c2bc626dfa7a52d7",
-    "src/AutomationNetworkAudit.cs": "4cf6373782edf0422eedf243fb8d9e9918602e4085687b6fa869379b486ccedf",
-    "src/ProductInfo.cs": "4807a761c9b3aa1bd25a2c6b91639cc46157a731bcee4749756588cced99cea4",
+    "src/AutomationNetworkAudit.cs": "4d07bb0555bc3c454d06327ce88ebaec92a5c33c754cd750a3d087c732747173",
+    "src/ProductInfo.cs": "6f46f1c374a2dd01fa2f07d9022879ec92fa3d7fe40cdefc80419e23a0667e0d",
     "src/AutomationStopActions.cs": "2584856e363c94ac9167ae00a0031b3d1bd1bbaa6b8115f49ffcabc8f50245ec",
     "src/AutomationServiceCatalog.cs": "0ecba9262ae819244a8d03045d8ef0050cde84a4ab60821a2545b7fc8e54cccd",
     "src/AutomationRename.cs": "6f8f550728a64613561e4ac5cc719bd33d30207e87bc3bb56eea2a7837dc2130",
     "src/MainForm.AutomationTargets.cs": "da4e2b8650409a207053fde054178273aa9ce11aecae2b30b3f53a60f7ed8215",
-    "src/ApplicationTrafficService.cs": "9d12116160c07f5e047ba30dc8be8bc31287042a8975d42a3d3f0ea9487a4daa",
-    "Scripts/ApplicationTraffic.ps1": "98b1e63f650eb266527fbcdeb4acd6a11f94c9b82d6d9f95c7bc6c05342d201e",
-    "src/ApplicationWfp.cs": "1d865b385b26680687a5cb4aaae39049cb314aef5b966fd5ef25a7464e221836"
+    "src/ApplicationTrafficService.cs": "ded4350e41d17835fd8f54e7e24771f3fb485affc735d5b6ae9dfbf285c9f4e3",
+    "Scripts/ApplicationTraffic.ps1": "5422c5cffb6df86a3a277248b3139aaee01e9ed304e8effb822ca253f11a2d78",
+    "src/ApplicationWfp.cs": "eed96d92a10a49a86a65e3a25100236a21b7215d41b5ff9456dd1d3abd0e3d9a"
   },
   "adapted": [
     "src/MainForm.cs: standalone host plus original visual helpers",
@@ -30,8 +30,8 @@
     "src/Program.cs: standalone entry point",
     "src/AssemblyInfo.cs: standalone product metadata"
   ],
-  "standalone_version": "0.6.10-BAT",
-  "change": "Fresh v0.6.10 extraction, same 20 canonical files. Handle indexed/disabled WFP return state and reserved BLOCK fields; include exact mismatch diagnostics; check only active Windows firewall profiles.",
+  "standalone_version": "0.6.11-BAT",
+  "change": "Fresh same-version extraction of 20 canonical sources/templates. Generated BAT runtime audit removed; network recovery backups in Backups/Network; native WFP inventory API shared, management UI only in toolkit.",
   "minimum_framework": "Microsoft .NET Framework 4.5",
   "product_name": "WinForms",
   "version_policy": "23 patches per minor; .23 rolls to the next minor .0",

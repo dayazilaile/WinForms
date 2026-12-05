@@ -85,15 +85,8 @@ echo Installer configuration is written to Windows. Windows may keep its own cac
 "%SystemRoot%\System32\choice.exe" /c YN /n /m "Install this component? [Y/N] "
 if errorlevel 2 goto cancelled
 if not errorlevel 1 goto cancelled
-set "PREP_LOG_PATH=%PREP_ROOT%Logs\environment-install.tsv"
-set "PREP_DETAIL_LOG=%PREP_ROOT%Logs\dotnet-%RANDOM%-%RANDOM%.html"
-set "PREP_STAGE=begin"
-set "PREP_INSTALL_CODE=not-started"
-set "PREP_LOG=$ErrorActionPreference='Stop';try{$mac=@();$ip=@();$os='unread';try{$os=(Get-WmiObject -Class Win32_OperatingSystem -ErrorAction Stop).Caption}catch{};try{foreach($n in @(Get-WmiObject -Class Win32_NetworkAdapterConfiguration -Filter 'IPEnabled=True' -ErrorAction Stop)){if($n.MACAddress){$mac+=$n.MACAddress};$ip+=@($n.IPAddress)}}catch{};if($mac.Count -eq 0){$mac=@('unread')};if($ip.Count -eq 0){$ip=@('unread')};$row=@((Get-Date).ToString('yyyy-MM-ddTHH:mm:ss.fffzzz'),[Environment]::MachineName,($mac -join '; '),($ip -join '; '),$os,([Environment]::UserDomainName+'\'+[Environment]::UserName),('install '+$env:PREP_PACKAGE_NAME),($env:PREP_STAGE+': '+$env:PREP_INSTALL_CODE));$cells=@();foreach($v in $row){$cells+=([string]$v -replace '[\t\r\n]',' ')};$p=$env:PREP_LOG_PATH;[void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($p));$e=New-Object Text.UTF8Encoding($true);$tab=[string][char]9;$nl=[string][char]13+[char]10;if(-not [IO.File]::Exists($p)){[IO.File]::WriteAllText($p,(('Time','Host','MAC','IP','OS','Account','Operation','Result') -join $tab)+$nl,$e)};[IO.File]::AppendAllText($p,($cells -join $tab)+$nl,$e);exit 0}catch{[Console]::WriteLine('Portable installation log could not be written.');exit 14}"
-"%PREP_PS%" -NoLogo -NoProfile -NonInteractive -Command "%PREP_LOG%"
-if errorlevel 1 goto log_start_failed
 if "%PREP_NEED_NET%"=="0" goto run_wmf
-start "" /wait "%PREP_PACKAGE_PATH%" /passive /norestart /log "%PREP_DETAIL_LOG%"
+start "" /wait "%PREP_PACKAGE_PATH%" /passive /norestart
 set "PREP_INSTALL_CODE=%ERRORLEVEL%"
 goto installer_returned
 :run_wmf
@@ -103,9 +96,6 @@ rem WUSA validates MSU signature and OS applicability.
 start "" /wait "%PREP_WUSA%" "%PREP_PACKAGE_PATH%" /quiet /norestart
 set "PREP_INSTALL_CODE=%ERRORLEVEL%"
 :installer_returned
-set "PREP_STAGE=end"
-"%PREP_PS%" -NoLogo -NoProfile -NonInteractive -Command "%PREP_LOG%"
-if errorlevel 1 goto log_end_failed
 echo Installer exit code: %PREP_INSTALL_CODE%
 if "%PREP_INSTALL_CODE%"=="0" goto installed
 if "%PREP_INSTALL_CODE%"=="2359302" goto installed
@@ -149,12 +139,6 @@ echo Download the exact Microsoft package listed in README.md and put it in the 
 exit /b 1
 :signature_failed
 echo [ERROR] Installer was not trusted as Microsoft-signed. No installation was started.
-exit /b 1
-:log_start_failed
-echo [ERROR] Software-directory log is not writable. No installation was started. No fallback location is used.
-exit /b 1
-:log_end_failed
-echo [ERROR] Installer returned %PREP_INSTALL_CODE%, but its result log could not be written. Keep this screen and recheck the environment.
 exit /b 1
 :cancelled
 echo Cancelled. No installation was started.

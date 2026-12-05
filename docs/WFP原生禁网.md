@@ -38,7 +38,7 @@ WFP源码在 **src/ApplicationWfp.cs**；编译时复制到EXE旁的 **Scripts/A
 
 BAT在运行时按需编译内嵌的同版源码并调用WFP，不释放/安装第三方驱动或辅助EXE。沿用已有单BAT封装、UAC、窗口/自删选项；旧封装仍包含编码载荷，不宣称所有安全产品都不提示。主界面WFP不启动脚本进程，其他旧防火墙/QoS功能仍沿用显式操作后的可见PowerShell。
 
-主界面WFP日志位于 **软件目录/Logs/operations-v1.tsv**，记录设备身份、主机名、MAC/IP、时间、操作/路径和结果；BAT位于 **BAT目录/Logs/network-operations-v1.tsv**。日志不可写会报告失败，不回退到AppData/TEMP。Windows配置本身与系统事件不属于工具日志。
+主界面WFP日志位于 **软件目录/Logs/operations-v1.tsv**，记录设备身份、主机名、MAC/IP、时间、操作/路径和结果；从v0.6.11起，生成的BAT不再自动写运行日志，日志目录不可写不会阻止BAT执行。旧BAT需重新生成。工具箱界面日志不可写仍报告失败，不回退到AppData/TEMP。Windows配置本身与系统事件不属于工具日志。
 
 程序仍以.NET Framework4.5官方引用编译。Win7 SP1需具备相应运行库/系统更新；本地系统DLL安全加载可能需要KB2533623等支持，缺失则报告不可用，不自动安装。Server冻结版不更改。**限速功能没有扩大：仍仅原生临时上传QoS，不能实现下载/双向限速。**
 

@@ -14,3 +14,6 @@ __pycache__/
 
 /环境准备/Installers/*
 !/环境准备/Installers/README.md
+
+# Generated network recovery backups contain local machine configuration.
+Backups/
