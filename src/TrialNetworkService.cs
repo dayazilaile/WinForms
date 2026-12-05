@@ -68,7 +68,7 @@ namespace WinForms
         {
             Uri uri;if(!Uri.TryCreate(match.Value,UriKind.Absolute,out uri)||String.IsNullOrEmpty(uri.Host))return "[代理 URL 已隐藏]";
             string host=uri.HostNameType==UriHostNameType.IPv6?"["+uri.Host.Trim('[',']')+"]":uri.Host;
-            return uri.Scheme+"://"+host+(uri.IsDefaultPort?"":":"+uri.Port)+(uri.UserInfo.Length==0?"":" [凭据已隐藏]")+(uri.AbsolutePath!="/"||uri.Query.Length>0||uri.Fragment.Length>0?" [路径/参数已隐藏]":"");
+            return uri.Scheme+"://"+host+(uri.IsDefaultPort?"":":"+uri.Port)+(uri.UserInfo.Length==0?"":" [凭据已隐藏]")+((!String.IsNullOrEmpty(uri.AbsolutePath)&&uri.AbsolutePath!="/")||uri.Query.Length>0||uri.Fragment.Length>0?" [路径/参数已隐藏]":"");
         }
         public static string RedactProxy(string value)
         {
