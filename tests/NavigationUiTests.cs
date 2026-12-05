@@ -13,7 +13,12 @@ class NavigationUiTests
     static int passed;static int uiErrors;
     static void Check(bool value,string name){if(!value)throw new Exception(name);Console.WriteLine("PASS "+name);passed++;}
     static T Field<T>(object instance,string name){return (T)instance.GetType().GetField(name,BindingFlags.Instance|BindingFlags.NonPublic).GetValue(instance);}
-    static object Call(object instance,string name,params object[] args){return instance.GetType().GetMethod(name,BindingFlags.Instance|BindingFlags.NonPublic).Invoke(instance,args);}
+    static object Call(object instance,string name,params object[] args)
+    {
+        var methods=instance.GetType().GetMethods(BindingFlags.Instance|BindingFlags.NonPublic).Where(m=>m.Name==name&&m.GetParameters().Length==args.Length&&m.GetParameters().Select((p,i)=>args[i]==null?!p.ParameterType.IsValueType:p.ParameterType.IsInstanceOfType(args[i])).All(x=>x)).ToArray();
+        if(methods.Length!=1)throw new AmbiguousMatchException(name+": expected one compatible method, found "+methods.Length);
+        return methods[0].Invoke(instance,args);
+    }
     static T[] Find<T>(Control root)where T:Control{return root.Controls.Cast<Control>().SelectMany(c=>new Control[]{c}.Concat(Descendants(c))).OfType<T>().ToArray();}
     static System.Collections.Generic.IEnumerable<Control> Descendants(Control root){foreach(Control c in root.Controls){yield return c;foreach(Control child in Descendants(c))yield return child;}}
     static void Navigate(MainForm main,TreeView tree,string key){foreach(TreeNode group in tree.Nodes)foreach(TreeNode node in group.Nodes)if((string)node.Tag==key){group.Expand();tree.SelectedNode=node;return;}throw new Exception("Navigation entry missing: "+key);}
@@ -515,7 +520,7 @@ class NavigationUiTests
             }
             Console.WriteLine("NAVIGATION UI TOTAL PASS "+passed);return 0;
         }
-        catch(Exception ex){Console.Error.WriteLine(ex);return 1;}
+        catch(Exception ex){Console.WriteLine("::error title=Windows UI regression::"+ex.ToString().Replace("%","%25").Replace("\r","").Replace("\n","%0A"));Console.Error.WriteLine(ex);return 1;}
         finally{if(original==null){if(File.Exists(path))File.Delete(path);}else File.WriteAllBytes(path,original);}
     }
 }
