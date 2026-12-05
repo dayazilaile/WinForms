@@ -234,7 +234,18 @@ class NavigationUiTests
     }
     [STAThread]static int Main()
     {
-        Application.EnableVisualStyles();Application.ThreadException+=delegate{uiErrors++;};string path=Path.Combine(Paths.UserDir,"navigation-v050.txt");byte[] original=File.Exists(path)?File.ReadAllBytes(path):null;
+        Application.EnableVisualStyles();int result=1;EventHandler start=null;
+        start=delegate{
+            Application.Idle-=start;
+            try{result=RunChecks();}finally{Application.ExitThread();}
+        };
+        Application.Idle+=start;
+        // Keep the real UI message loop alive across modal editors and async continuations.
+        Application.Run();return result;
+    }
+    static int RunChecks()
+    {
+        Application.ThreadException+=delegate{uiErrors++;};string path=Path.Combine(Paths.UserDir,"navigation-v050.txt");byte[] original=File.Exists(path)?File.ReadAllBytes(path):null;
         try
         {
             File.WriteAllLines(path,new[]{"安全与维护","U 盘检查与防护"},Encoding.UTF8);
