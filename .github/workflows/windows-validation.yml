@@ -26,13 +26,20 @@ jobs:
           if ($probeExit -ne 0) { throw 'Rollback-only native WFP probe failed; read job summary' }
       - name: Compile with Windows Framework csc and run tests
         shell: powershell
-        run: ./tests/Run-Windows.ps1
+        run: |
+          try { & .\tests\Run-Windows.ps1 2>&1 | Tee-Object -FilePath build\windows-checks.txt }
+          catch {
+            $detail = ($_ | Out-String).Replace('%','%25').Replace("`r",'').Replace("`n",'%0A')
+            Write-Output ("::error title=Windows checks detail::" + $detail)
+            throw
+          }
       - name: Keep diagnostic screenshots and generated scripts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: windows-validation
           path: |
+            build/windows-checks.txt
             build/wfp-native-smoke.txt
             build/*.png
             build/generated-tests/*.ps1

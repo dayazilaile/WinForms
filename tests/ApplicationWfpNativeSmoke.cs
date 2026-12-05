@@ -9,7 +9,7 @@ class ApplicationWfpNativeSmoke
 {
     static int Main()
     {
-        string root=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"wfp-native-"+Guid.NewGuid().ToString("N"));string reportFile=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"wfp-native-smoke.txt");var report=new StringBuilder();int code=1;
+        string root=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"wfp-native-"+Guid.NewGuid().ToString("N"));string reportFile=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"wfp-native-smoke.txt");var report=new StringBuilder();string nativeReturn="";int code=1;
         try{
             if(Environment.OSVersion.Platform!=PlatformID.Win32NT){Console.WriteLine("SKIP native WFP: Windows required");return 0;}
             using(var user=WindowsIdentity.GetCurrent())if(!new WindowsPrincipal(user).IsInRole(WindowsBuiltInRole.Administrator)){Console.WriteLine("SKIP native WFP: administrator required; no native pass claimed");return 0;}
@@ -23,7 +23,7 @@ class ApplicationWfpNativeSmoke
                     backend.EnsureNamespace(true);
                     for(int i=0;i<4;i++){
                         var requested=WfpPolicy.Create(fixture,i,appId);backend.Add(requested);var actual=backend.Find(requested.Key);
-                        report.AppendLine("Requested: "+WfpPolicy.Describe(requested));report.AppendLine("Actual: "+WfpPolicy.Describe(actual));WfpPolicy.Validate(actual,fixture,i,appId,true);
+                        if(i==0)nativeReturn="Flags=0x"+actual.Flags.ToString("X8")+";ActionKey="+actual.ActionKey+";PlainContext="+actual.PlainContext;report.AppendLine("Requested: "+WfpPolicy.Describe(requested));report.AppendLine("Actual: "+WfpPolicy.Describe(actual));WfpPolicy.Validate(actual,fixture,i,appId,true);
                     }
                     report.AppendLine("PASS actual Windows four-layer add/readback inside rollback-only transaction");
                 }finally{if(begun){backend.Abort();report.AppendLine("Rollback requested successfully");}}
@@ -33,6 +33,7 @@ class ApplicationWfpNativeSmoke
             code=0;
         }catch(Exception ex){report.AppendLine("NATIVE WFP CHECK FAILED: "+ex);}
         finally{try{if(Directory.Exists(root))Directory.Delete(root,true);}catch(Exception ex){report.AppendLine("Fixture cleanup: "+ex.Message);}File.WriteAllText(reportFile,report.ToString(),Encoding.UTF8);Console.WriteLine(report);}
+        if(code==0)Console.WriteLine("::notice title=Native WFP roundtrip::PASS actual Windows add/readback and rollback; "+nativeReturn);else Console.WriteLine("::error title=Native WFP roundtrip::"+report.ToString().Replace("%","%25").Replace("\r","").Replace("\n","%0A"));
         return code;
     }
 }
