@@ -22,13 +22,13 @@ namespace WinForms
             var clear=WorkspaceButton(bar,"一键解除本工具限制",false);clear.Name="clearApplicationRestrictions";
             var add=WorkspaceButton(bar,"新增 / 更改限制",false);add.Name="addApplicationRestriction";
             var grid=Table(new[]{"启用限制","程序","方式","上限 Mb","状态","程序路径","本次结果"});grid.Name="applicationRestrictionsGrid";grid.ReadOnly=false;grid.MultiSelect=false;
-            grid.Columns.RemoveAt(0);grid.Columns.Insert(0,new DataGridViewCheckBoxColumn{Name="enabled",HeaderText="启用限制",Width=90});
-            SetColumnWidths(grid,new[]{90,145,130,90,145,300,210});grid.Columns[5].AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill;grid.Columns[5].MinimumWidth=240;grid.Columns[6].MinimumWidth=180;
+            grid.Columns.RemoveAt(0);grid.Columns.Insert(0,new DataGridViewCheckBoxColumn{Name="enabled",HeaderText="启用",Width=70});
+            SetColumnWidths(grid,new[]{70,110,115,70,115,250,150});grid.Columns[5].AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill;grid.Columns[5].MinimumWidth=220;grid.Columns[6].MinimumWidth=150;grid.Columns[0].HeaderCell.Style.Alignment=DataGridViewContentAlignment.MiddleCenter;
             for(int i=1;i<grid.Columns.Count;i++)grid.Columns[i].ReadOnly=true;
             root.Controls["pageBody"].Controls.Add(grid);grid.BringToFront();
             bool loading=false,busy=false;RestrictionSnapshot current=null;var outcomes=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
             Action<RestrictionSnapshot> render=delegate(RestrictionSnapshot snapshot){
-                if(root.IsDisposed)return;loading=true;try{grid.Rows.Clear();foreach(var row in snapshot.Rows){string result;outcomes.TryGetValue(row.Key,out result);int i=grid.Rows.Add(row.Enabled,Path.GetFileName(row.Path.Replace('\\','/')),row.Method,row.Kind=="Upload"?row.Rate:"—",row.State,row.Path,result??row.Detail);grid.Rows[i].Tag=row;grid.Rows[i].Cells[0].ReadOnly=!row.Known;grid.Rows[i].Cells[5].ToolTipText=row.Path;grid.Rows[i].Cells[6].ToolTipText=result??row.Detail;if(!row.Known)grid.Rows[i].DefaultCellStyle.ForeColor=Color.DarkOrange;}}
+                if(root.IsDisposed)return;loading=true;try{grid.Rows.Clear();foreach(var row in snapshot.Rows){string result;outcomes.TryGetValue(row.Key,out result);row.Result=result??row.Detail;bool failed=result!=null&&result.Contains("失败或未确认");string summary=failed?"失败/未确认（详情）":result!=null?"操作已返回（详情）":!row.Known?"读取未确认（详情）":row.Present?"已读取规则（详情）":"保留参数，可再启用";int i=grid.Rows.Add(row.Enabled,Path.GetFileName(row.Path.Replace('\\','/')),row.Method,row.Kind=="Upload"?row.Rate:"—",row.State,row.Path,summary);grid.Rows[i].Tag=row;grid.Rows[i].Cells[0].ReadOnly=!row.Known;grid.Rows[i].Cells[5].ToolTipText=row.Path;grid.Rows[i].Cells[6].ToolTipText=result??row.Detail;if(!row.Known)grid.Rows[i].DefaultCellStyle.ForeColor=Color.DarkOrange;if(failed)grid.Rows[i].DefaultCellStyle.ForeColor=Color.Firebrick;}}
                 finally{loading=false;}current=snapshot;
             };
             Action<RestrictionSnapshot> remember=delegate(RestrictionSnapshot snapshot){try{applicationRestrictionRemember(snapshot);}catch(Exception ex){snapshot.Warnings.Add("设置清单未保存；本次解除仍可执行，下次可能无法找回停用行："+ex.Message);}};
@@ -37,6 +37,7 @@ namespace WinForms
             Action<RestrictionSnapshot,string> show=delegate(RestrictionSnapshot snapshot,string text){if(!root.IsDisposed)state.Text=text+(snapshot.Warnings.Count==0?"":"；未完全读取/保存："+String.Join("；",snapshot.Warnings.ToArray()));};
             refresh.Click+=async delegate{if(busy)return;busy=true;bar.Enabled=false;try{outcomes.Clear();var snapshot=await read();show(snapshot,"已读取 "+snapshot.Rows.Count+" 项；查询/规则状态不能代替实际流量测试");}catch(Exception ex){state.Text="列表读取失败，未修改任何规则："+ex.Message;}finally{busy=false;if(!bar.IsDisposed)bar.Enabled=true;}};
             add.Click+=delegate{SelectNavigationPage("应用联网与上传限速");};
+            grid.CellDoubleClick+=delegate(object sender,DataGridViewCellEventArgs e){if(e.RowIndex<0||e.ColumnIndex==0)return;var item=grid.Rows[e.RowIndex].Tag as ApplicationRestriction;if(item==null)return;using(var form=NewDialog("应用限制详情",860,540)){var text=ReadBox();text.Text="程序："+item.Path+"\r\n方式："+item.Method+"\r\n状态："+item.State+(item.Kind=="Upload"?"\r\n上限："+item.Rate+" Mb":"")+"\r\n\r\n"+item.Result;form.Controls.Add(text);form.ShowDialog(this);}};
             grid.CurrentCellDirtyStateChanged+=delegate{if(grid.IsCurrentCellDirty)grid.CommitEdit(DataGridViewDataErrorContexts.Commit);};
             grid.CellValueChanged+=async delegate(object sender,DataGridViewCellEventArgs e){
                 if(loading||busy||e.RowIndex<0||e.ColumnIndex!=0)return;
