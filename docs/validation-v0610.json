@@ -1,0 +1,128 @@
+{
+  "version": "0.6.10",
+  "scope": "Fix v0.6.9 native WFP readback rejection of engine-added INDEXED (0x40) flags and old firewall all-profile requirement. Preserve exact per-EXE scope and ownership. Same-source standalone extraction.",
+  "toolkit_checks": {
+    "FeatureTests": 111,
+    "NetworkToolsTests": 37,
+    "WorkspaceTests": 49,
+    "TrialTests": 36,
+    "DesktopTests": 132,
+    "StudentWakeTests": 122,
+    "OptimizationTests": 58,
+    "AutomationStopTests": 55,
+    "ApplicationTrafficTests": 39,
+    "ApplicationWfpTests": 85,
+    "NavigationUiTests": 285
+  },
+  "toolkit_csharp_ui_total": 1009,
+  "standalone": {
+    "version": "0.6.10-BAT",
+    "feature": 98,
+    "stop_rename": 55,
+    "application_traffic": 39,
+    "wfp_models_layouts_generation": 85,
+    "ui": 62,
+    "metadata": 4,
+    "total": 343,
+    "canonical_shared_files": 20
+  },
+  "script_parse_mock_checks_per_package": {
+    "wfp": 3,
+    "existing_firewall_upload": 56
+  },
+  "reference_profile": "Official Microsoft .NET Framework 4.5 references",
+  "unchanged_from": "v0.6.9",
+  "unchanged_sources_sha256": {
+    "src/DefaultAppsService.cs": "78bcb9b861de2acb15bd365751874db5a0073568984993ebb0f6cb789cc4406f",
+    "src/MainForm.DefaultApps.cs": "dda356e35475ce4ecd0a677a9a3a9ab63dadbad88eafb4ae0b45eb6e86481960",
+    "src/SoftwareCleanupScriptService.cs": "7f8a9aeb8950dbd2b58a6aa9ba455a686486230554dd5f4bdc1fae1bc8955de1",
+    "src/MainForm.SoftwareBaseline.cs": "093fcac26b7f4f692ff770c2ee53210c13988d7412d739fd4dca9d72399aba92",
+    "Scripts/SoftwareCleanup.ps1": "7f932b9900aacf31f092e98f51b5db6be433dfa4731923f5b5b342424d9c95f4",
+    "src/StudentWakeService.cs": "566692b1f1ac5460f79d0def81ab7bfbc07667de5d4428d996ecdd9a28b95845",
+    "src/StudentPowerService.cs": "ebf4669723ad691fdf36f34a9606bf732b6b9ae441d1421067c543c045d5a0c9",
+    "src/CrossRoomWakeService.cs": "4a00ed3598a674ef4ec8f384f8d479e497440da053e90b62d86f0ffbbcbd09b4",
+    "src/MainForm.CrossRoomWake.cs": "7a8ed7b006eb9d71b13cb9f811c09889f164173e9e2719817f975d4c130a347b",
+    "src/MainForm.AutomationBranches.cs": "81b8c1ca97f05857fad73a417ab0a2da43a2b90fd3af2d30f20c8945cf4a5367",
+    "src/SecurityDiagnostics.cs": "46d366552ff727e4886af0cbd1f8fc3c718aeae81270810918baa393d8f9036c",
+    "src/BatScriptPackage.cs": "8c094ead0672f0d7f53bc31484f83180c3484189bb496699b9d83421aabb57a8",
+    "src/OptimizationService.cs": "dfd3976563b5602304a4b2d38b86e24552cbb3e3e2cd0c7da05263edf5ab4969",
+    "src/OptimizationRegistry.cs": "005184947a47b255c235dbd7238ca7ba9887bb1a42ffe63a6abf621720d1da8f",
+    "src/OptimizationPower.cs": "e7efea6b7ba44c2eb653f463aea3a750c9b7754087e545a31fc60c64bd6d05d5",
+    "src/OptimizationWindowsBackend.cs": "5741e56dd52a08594d37853bcb5f729e741aa6e938827e18112398da106b4566",
+    "src/OptimizationFolders.cs": "f8f3dacf0635783beead15fa6be2a40ec0df64d7975b6f9ebecc55f83d0c25e8",
+    "src/OptimizationMaintenance.cs": "0934ec85a6a4a5f0f1d5c295dcdaa13c476f192b1328662fe369abb3115a3ab3",
+    "src/MainForm.Optimization.cs": "d5ebd295355d1888a3af9dc0f8963f68c2c06479361a584d45851a527331c1c0"
+  },
+  "verified": [
+    "Exact SDK field sequence and constants, C ABI layout cross-check for MS 32/64-bit alignment; actual .NET Marshal size/offset assertions exercised on 64-bit Mono. Explicit padding fixes CLR explicit-union context alignment.",
+    "Every native import uses fwpuclnt.dll with System32 search, no arbitrary DLL search path or external driver.",
+    "Four ALE connect/recv-accept IPv4/IPv6 filter layers each have exactly one app-id equality condition. No callout, permit/override or global service/firewall modification.",
+    "Persistent flags with private persistent sublayer and null provider association: no hosted provider service to install/bind; avoids documented no-service-provider disabled-filter gate.",
+    "Injected backends verify deterministic layer/path-case keys, idempotence, ownership/broadened-condition refusal, native identity changes, exact four-key restore after EXE disappearance, other-key preservation and incomplete read-only status.",
+    "Transactional add/delete and namespace rollback, commit denial, lost commit acknowledgement, post-commit readback uncertainty; no false claim that a lost response proves no mutation.",
+    "Canonical source integrity and complete one-file BAT generation for both engines. WFP source is omitted from unrelated old actions.",
+    "Main/standalone EXE picker editors, WFP default, explicit confirmation/cancel/admin behavior and separate native read-only inspection; entering page starts no command.",
+    "20 canonical source/template hashes plus standalone generated C# copy, manifests and final archived ZIP hashes checked before push.",
+    "Actual GitHub Windows runner native WFP four-layer add/readback followed by Abort and absence checks. Never Commit; unique unused EXE is never executed. Return flags=0x41, ActionKey=Guid.Empty, PlainContext=true. This proves native readback/rollback, not user application traffic blocking.",
+    "Accepted indexed/reserved BLOCK readback state does not weaken action, AppId equality, sole-condition, key, layer, sublayer, provider, data-marker, description or weight checks; unknown/unsafe flags rejected. Disabled owned filters restorable but not counted as enabled block.",
+    "Old firewall helper checks only current valid active profile mask, each active profile required enabled, inactive profiles may remain disabled; invalid masks and active-disabled profiles refuse mutation. No service/global firewall changes.",
+    "UI failures/nonzero exit codes shown explicitly. Refusal-vs-timeout and IPv6 URI representation test assumptions corrected after Windows CI; production URI redaction treats empty AbsolutePath like root without exposing credentials.",
+    "Linux Mono main 1009 C#/UI assertions, standalone 343 including published binary metadata4; each package traffic PowerShell parse/mocks56 plus WFP parse3. Trial36 and student122 rerun after final test portability adjustments.",
+    "Pinned-template .gitattributes enforced LF; simulated core.autocrlf=true checkout preserves both hashed canonical files byte for byte. PS5 Chinese test fixture is UTF-8 BOM without changing production action helpers.",
+    "Actual Windows independent regression passed: 85 WFP model/layout checks per architecture (x86 + AnyCPU), 39 traffic generation checks, Windows Add-Type plus three script parses, and 56 active-profile/traffic mock checks. Native probe also passed in same run.",
+    "Main trial page disables/re-enables the toolbar container as one unit while preserving child enable states; preserves each child control enabled state without per-control snapshots. Strict confirmation-cancel test retained with state diagnostics.",
+    "Final toolbar restoration change passed the full Linux UI rerun (285). All 20 shared files additionally verified after simulated Windows autocrlf=true checkout.",
+    "Shared PageSession snapshots all child states before any Enabled mutation, then disables the stable key set. Stop/cancellation remains available; no changes to optimization/security/default-app services or their 19 protected source hashes.",
+    "Windows UI harness now runs inside Application.Run and starts checks on Idle, preserving WindowsFormsSynchronizationContext across modal editors and asynchronous continuations. Strict confirmation/cancel/security settings assertions retained.",
+    "Actual Windows complete UI harness passed after fixing test message-loop hosting and selecting reflected framework event overloads by parameter compatibility. No test confirmation/security assertion removed.",
+    "Windows bounded-timeout fixtures passed before the unrelated visible-cleanup fixture stopped the full suite. Negative stderr capture is fixed in the harness without changing production cleanup source or weakening exit/file/warning assertions.",
+    "Test reflection helper selects methods by arity and argument compatibility, avoiding Framework-only AmbiguousMatchException while preserving the invoked event and assertion."
+  ],
+  "not_verified": [
+    "Actual application traffic effects across TCP/UDP/IPv4/IPv6, existing flows, local/loopback/proxy/helper flows; user Edge execution is not represented by a rollback-only native probe.",
+    "Persistence over reboot/BFE restart and coexistence with Microsoft/third-party WFP filters on physical systems.",
+    "Win7 prerequisites, enterprise rights and damaged components on physical systems; frozen Server unchanged.",
+    "Huorong/360/SmartScreen verdicts; no scanner certification or promise of no detection.",
+    "Full Windows suite is not all green: visible self-cleanup BAT fixture fails with exit1 and batch-file-not-found; later script checks after that fixture were not executed. Cleanup generator source unchanged from v0.6.9.",
+    "Exact published standalone EXE startup on physical Windows not run in this cloud; Linux/official-reference metadata checks and 20 shared source/template matches passed, and shared native code was tested on Windows via toolkit."
+  ],
+  "feature_boundaries": [
+    "Requires Windows BFE/WFP and administrator for mutation; no automatic enabling/restoring BFE, Windows firewall or security exclusions.",
+    "WFP persistent filters are not removed by deleting application/BAT files; restore the corresponding WFP rules explicitly.",
+    "Restore deletes only its four validated per-path filter keys, preserves unrelated filters and shared sublayer; legacy firewall rules require their own restore.",
+    "Native device identity/volume changes require checking/restoring old owned records before re-creating.",
+    "Application path/app-id filtering is not a sandbox; helpers/proxies/other EXEs are separate; loopback/LAN can be affected.",
+    "WFP does not add download/bidirectional shaping; old upload QoS remains temporary/upload-only.",
+    "Direct main WFP uses no PowerShell child; BAT keeps its existing wrapper/options and compiles embedded source at runtime.",
+    "Tool logs remain next to software/BAT; Windows configuration/events are separate."
+  ],
+  "sdk_references": {
+    "fwpmtypes.h": {
+      "source": "Microsoft win32metadata Windows SDK declarations",
+      "sha256": "d7c489d51f3f9996425a674af6e65b93a0aff21bf64592f9fe4c4115b24353fa"
+    },
+    "fwptypes.h": {
+      "source": "Microsoft win32metadata Windows SDK declarations",
+      "sha256": "f4cb7a562d121bea4af3373a4ab7d52cdfbea237bc68f2e16cfbbf3603ff2ec4"
+    },
+    "fwpmu.h": {
+      "source": "Microsoft win32metadata Windows SDK declarations",
+      "sha256": "643f2f0c6ebdfa7fe234428b9bfeb2e7c4bbcbe1a5892abddc46bee69a36ea76"
+    }
+  },
+  "frozen_server_tag": "v0.5.20-Server",
+  "frozen_server_commit": "b8d6e8545eeb2829288cd9c9dfd4b91edb3b24eb",
+  "windows_native_evidence": {
+    "url": "https://github.com/dayazilaile/WinForms/actions/runs/47495709796/job/145598224185",
+    "result": "PASS actual Windows add/readback and rollback",
+    "flags": "0x00000041",
+    "action_key": "00000000-0000-0000-0000-000000000000",
+    "plain_context": true,
+    "transaction": "rollback only; never commit",
+    "latest_run_url": "https://github.com/dayazilaile/WinForms/actions/runs/47497640453/job/145604250703",
+    "full_suite": "FAIL at existing visible-cleanup fixture: exit=1, locked=False, cmd.exe: The batch file cannot be found. All prior C#/UI and bounded-timeout checks passed; later Windows script checks were not executed. No all-green full-suite claim.",
+    "focused_wfp_and_active_profile_regression": "PASS Windows x86 and AnyCPU layouts/models, embedded C# Add-Type, both BAT engines and active-profile firewall mocks",
+    "ui_suite": "PASS complete Windows NavigationUiTests harness; Run-Windows continued into timeout and cleanup fixtures",
+    "validated_code_commit": "2f86eff"
+  }
+}
