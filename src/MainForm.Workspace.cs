@@ -19,7 +19,11 @@ namespace WinForms
             public PageSession(Control page,FlowLayoutPanel bar,Button stop,Label status){this.page=page;this.bar=bar;this.stop=stop;this.status=status;stop.Enabled=false;stop.Click+=delegate{if(cancel!=null)cancel.Cancel();};page.Disposed+=delegate{Dispose();};}
             public async Task Run(Func<CancellationToken,Task> work)
             {
-                if(Running||!Alive)return;Running=true;cancel=new CancellationTokenSource();var states=new Dictionary<Control,bool>();foreach(Control c in bar.Controls){states[c]=c.Enabled;c.Enabled=false;}stop.Enabled=true;status.Text="正在读取 / 检测…";
+                if(Running||!Alive)return;Running=true;cancel=new CancellationTokenSource();var states=new Dictionary<Control,bool>();
+                // Snapshot before native Enabled/focus notifications can alter any sibling state/order.
+                foreach(Control c in bar.Controls)states[c]=c.Enabled;
+                foreach(Control c in states.Keys)c.Enabled=false;
+                stop.Enabled=true;status.Text="正在读取 / 检测…";
                 using(var audit=OperationAudit.Begin(String.IsNullOrEmpty(page.AccessibleName)?"页面读取/检测":page.AccessibleName)){
                 try{await work(cancel.Token);audit.End("已返回，详见界面");}
                 catch(OperationCanceledException){audit.End("已取消",CancellationMessage);if(Alive)status.Text=CancellationMessage;}
