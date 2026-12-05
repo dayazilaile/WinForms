@@ -38,6 +38,7 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
+          try {
           $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
           foreach ($platform in @('anycpu','x86')) {
             & $csc /nologo /codepage:65001 /platform:$platform /out:build\ApplicationWfpTests.exe /reference:build\WinForms.exe /reference:System.Core.dll tests\ApplicationWfpTests.cs
@@ -52,6 +53,11 @@ jobs:
           & .\tests\Run-ApplicationWfp.ps1
           & .\tests\Run-ApplicationTraffic.ps1
           Write-Output '::notice title=WFP and active-profile regression::PASS Windows x86 and AnyCPU layouts/models, embedded C# Add-Type, both BAT engines and active-profile firewall mocks'
+          } catch {
+            $detail = ($_ | Out-String).Replace('%','%25').Replace("`r",'').Replace("`n",'%0A')
+            Write-Output ("::error title=Focused network regression detail::" + $detail)
+            throw
+          }
       - name: Keep diagnostic screenshots and generated scripts
         if: always()
         uses: actions/upload-artifact@v4
