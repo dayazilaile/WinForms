@@ -10,6 +10,7 @@ class NoLogBatTests
     static int Main(){try{
         string folder=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"generated-no-log");Directory.CreateDirectory(folder);
         var cases=new List<AutoStep>{new AutoStep{Type="等待毫秒",A="1"},new AutoStep{Type="随机设置 IPv4",A="自动有线",B="192.0.2",C="192.0.2.254|结束脚本"},new AutoStep{Type="设置静态 IPv4",A="自动有线",B="192.0.2.9",C="255.255.255.0|192.0.2.1"},new AutoStep{Type="设置 DNS",A="自动有线",B="1.1.1.1",C="8.8.8.8"},new AutoStep{Type="设置默认网关",A="自动有线",B="192.0.2.1"},new AutoStep{Type="IP及DNS切换 DHCP",A="自动有线"}};
+        cases.Add(new AutoStep{Type=AutomationService.ClearDirectoryContents,A=@"D:\Cache\one"});cases.Add(new AutoStep{Type=AutomationService.DeleteDirectory,A=@"D:\Cache\two"});
         foreach(string action in ApplicationTrafficService.Actions)cases.Add(new AutoStep{Type=action,A=@"C:\Programs\Demo.exe",B=action==ApplicationTrafficService.Limit?"1.25":""});
         foreach(var engine in new[]{BatInputEngine.SendInput,BatInputEngine.Legacy})foreach(bool diagnostic in new[]{false,true})foreach(var step in cases){
             string script=AutomationService.MakeScript(new List<AutoStep>{step},engine,0,diagnostic);

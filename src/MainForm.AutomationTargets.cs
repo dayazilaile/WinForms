@@ -16,6 +16,13 @@ namespace WinForms
             if(automationTrafficFilePicker!=null)return automationTrafficFilePicker(owner);
             using(var file=new OpenFileDialog{Filter="EXE程序 (*.exe)|*.exe",CheckFileExists=true,CheckPathExists=true,RestoreDirectory=true,Title="选择要控制联网的应用EXE（保留完整路径，不运行）"})return file.ShowDialog(owner)==DialogResult.OK?file.FileName:null;
         }
+        private Func<IWin32Window,string> automationDirectoryDeletePicker=null;
+        private Func<string,string,bool> automationDirectoryDeleteConfirmation=null;
+        private string PickAutomationDirectoryDelete(IWin32Window owner)
+        {
+            if(automationDirectoryDeletePicker!=null)return automationDirectoryDeletePicker(owner);
+            using(var pick=new FolderBrowserDialog{Description="选择自动化要清理/删除的普通文件夹（仅选择，不立即执行）",ShowNewFolderButton=false})return pick.ShowDialog(owner)==DialogResult.OK?pick.SelectedPath:null;
+        }
         private Func<IWin32Window,bool,string> automationRenamePicker=null;
         private string PickAutomationRename(IWin32Window owner,bool folder)
         {
