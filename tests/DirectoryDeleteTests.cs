@@ -13,7 +13,7 @@ class DirectoryDeleteTests
     static int Main(){try{
         Check(AutomationService.Types.Contains(AutomationService.ClearDirectoryContents)&&AutomationService.Types.Contains(AutomationService.DeleteDirectory),"Both precise directory action names are available");
         foreach(string path in new[]{@"D:\Cache\中文 [1] O'Reilly &100%!",@"\\server\share\ordinary-folder"})Check(AutomationService.CheckDirectoryDeletePath(path)==path,"Exact local/UNC directory accepted without wildcard expansion: "+path);
-        foreach(string path in new[]{"",@"D:\",@"\\server\share\",@"relative\folder",@"D:\a\*",@"D:\a\..\b",@"D:\a\dot.",@"D:\a\space ",@"D:\a\NUL.txt",@"D:\a:stream",@"\\?\D:\folder",@"D:\Windows\Temp",@"D:\EFI\Boot",@"C:\Users\Student"})Reject(()=>AutomationService.CheckDirectoryDeletePath(path),"Unsafe/ambiguous directory refused: "+path);
+        foreach(string path in new[]{"",@"D:\",@"\\server\share\",@"relative\folder",@"D:\a\*",@"D:\a\..\b",@"D:\a\dot.",@"D:\a\space ",@"D:\a\NUL.txt",@"D:\PROGRA~1\App",@"D:\a:stream",@"\\?\D:\folder",@"D:\Windows\Temp",@"D:\EFI\Boot",@"C:\Users\Student"})Reject(()=>AutomationService.CheckDirectoryDeletePath(path),"Unsafe/ambiguous directory refused: "+path);
         foreach(string type in new[]{AutomationService.ClearDirectoryContents,AutomationService.DeleteDirectory}){
             var item=new AutoStep{Type=type,A=@"D:\Cache\folder [1]"};AutomationService.ValidateFlow(new List<AutoStep>{item});Check(true,"Normal action validates: "+type);
             Reject(()=>AutomationService.ValidateFlow(new List<AutoStep>{new AutoStep{Type="重试开始",A="2"},item,new AutoStep{Type="重试结束"}}),"Irreversible directory action cannot enter retry blocks: "+type);

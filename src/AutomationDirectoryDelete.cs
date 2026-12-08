@@ -12,7 +12,7 @@ namespace WinForms
             string path=CheckRenamePath(value);
             bool drive=Regex.IsMatch(path,@"^[A-Za-z]:\\");
             string[] parts=path.Substring(drive?3:2).Split('\\');int start=drive?0:2;
-            for(int i=start;i<parts.Length;i++)CheckRenameName(parts[i]);
+            for(int i=start;i<parts.Length;i++){CheckRenameName(parts[i]);if(Regex.IsMatch(parts[i],@"~[0-9]+(?:\.|$)"))throw new ArgumentException("请使用文件夹完整长名称，不接受8.3短路径别名。");}
             if(drive&&Regex.IsMatch(parts[0],@"^(Windows|Winnt|Boot|EFI|Recovery|System Volume Information|\$Recycle\.Bin|Config\.Msi)$",RegexOptions.IgnoreCase))throw new ArgumentException("不允许自动清理系统、启动或卷保护目录。");
             if(drive&&parts[0].Equals("Users",StringComparison.OrdinalIgnoreCase)&&parts.Length<=2)throw new ArgumentException("不允许清理用户目录根或整个用户配置文件。");
             return path;
@@ -27,7 +27,7 @@ namespace WinForms
 function Get-ITDirectoryDeleteFullPath([string]$path) {
  if([string]::IsNullOrWhiteSpace($path) -or $path -notmatch '^(?:[A-Za-z]:\\|\\\\[^\\]+\\[^\\]+\\).+' -or $path -match '[\x00-\x1f*?""<>|]' -or $path.StartsWith('\\?\') -or $path.StartsWith('\\.\')){throw '目录路径必须是本地盘符或UNC下的完整普通路径，不允许根目录、设备路径或通配符'}
  $parts=$path.Replace('/','\').Split('\');$start=if($path.StartsWith('\\')){4}else{1}
- for($i=$start;$i -lt $parts.Length;$i++) { $part=$parts[$i];if($i -eq $parts.Length-1 -and $part -eq ''){continue};if($part -eq '' -or $part -eq '.' -or $part -eq '..' -or $part -match '[. ]$|:|^(?i:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\..*)?$'){throw '目录路径包含歧义、备用数据流或保留名称'} }
+ for($i=$start;$i -lt $parts.Length;$i++) { $part=$parts[$i];if($i -eq $parts.Length-1 -and $part -eq ''){continue};if($part -eq '' -or $part -eq '.' -or $part -eq '..' -or $part -match '~[0-9]+(?:\.|$)' -or $part -match '[. ]$|:|^(?i:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\..*)?$'){throw '目录路径包含歧义、备用数据流或保留名称'} }
  return [IO.Path]::GetFullPath($path).TrimEnd([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar)
 }
 function Get-ITDirectoryDeleteItem([string]$path) {
