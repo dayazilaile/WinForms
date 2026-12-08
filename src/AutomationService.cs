@@ -29,7 +29,7 @@ namespace WinForms
 
     public static partial class AutomationService
     {
-        public static readonly string[] Types = { "运行程序", "等待毫秒", "随机等待", "等待窗口", "激活窗口", "移动鼠标", "鼠标左击", "鼠标双击", "鼠标右击", "按键/组合键", "输入文字", "滚轮", "设置 DNS", "设置默认网关", "设置静态 IPv4", "随机设置 IPv4", "IP及DNS切换 DHCP", "删除指定路径文件", "清空当前用户回收站", "格式化指定卷", "如果文件存在", "如果网络可达", "如果系统版本", "否则", "结束条件", "重试开始", "重试结束", "运行程序并等待", "检查文件存在", "停止服务", "结束进程", "重命名文件", "重命名文件夹", "禁止应用联网", "恢复应用联网", "限制应用上传", "取消应用上传限速", "WFP禁止应用联网", "WFP恢复应用联网" };
+        public static readonly string[] Types = { "运行程序", "等待毫秒", "随机等待", "等待窗口", "激活窗口", "移动鼠标", "鼠标左击", "鼠标双击", "鼠标右击", "按键/组合键", "输入文字", "滚轮", "设置 DNS", "设置默认网关", "设置静态 IPv4", "随机设置 IPv4", "IP及DNS切换 DHCP", "删除指定路径文件", ClearDirectoryContents, DeleteDirectory, "清空当前用户回收站", "格式化指定卷", "如果文件存在", "如果网络可达", "如果系统版本", "否则", "结束条件", "重试开始", "重试结束", "运行程序并等待", "检查文件存在", "停止服务", "结束进程", "重命名文件", "重命名文件夹", "禁止应用联网", "恢复应用联网", "限制应用上传", "取消应用上传限速", "WFP禁止应用联网", "WFP恢复应用联网" };
         public static string Guide(string type)
         {
             switch(type)
@@ -67,6 +67,8 @@ namespace WinForms
                 case "随机设置 IPv4": return "指定网卡、网段/CIDR和网关；末段从 1–99、101–253 随机抽取，排除网关与其他网卡地址。设置后观察 10 秒，冲突换号；仅代表当时未检测到，不保证离线设备无重复。需要管理员。";
                 case "设置静态 IPv4": return "参数1=网卡名称或 自动有线/自动无线；参数2=IPv4地址；参数3=子网掩码|网关，例如 255.255.255.0|192.168.1.1。";
                 case "IP及DNS切换 DHCP": return "参数1=网卡名称或 自动有线/自动无线；参数2/3留空。将IP和DNS都改为自动获取。";
+                case ClearDirectoryContents: return "v0.6.12 待试用：选择完整文件夹路径，递归删除其全部文件、子文件夹（含隐藏项），保留所选文件夹。不进回收站；系统/根目录及当前BAT父目录受保护，遇链接或失败会停止，不写运行日志。参数2/3留空。";
+                case DeleteDirectory: return "v0.6.12 待试用：删除所选普通文件夹及其全部内容（含隐藏项）。不进回收站、不可恢复；不清理磁盘根/系统目录，不跟随链接，不自动接管权限。参数2/3留空。";
                 case "删除指定路径文件": return "参数1=选择或填写文件的完整绝对路径（支持本地盘/UNC），参数2/3留空；只删除一个文件，不删除目录或匹配通配符，不进入回收站。";
                 case "清空当前用户回收站": return "无需参数。永久清除 BAT 实际运行账户在所有驱动器的回收站内容；以其他管理员账户提权时会清理该管理员的回收站。";
                 case "删除桌面指定文件": return "参数1=完整文件名（包含扩展名，例如 错误通知.docx、错误快捷方式.lnk）；参数2=当前用户桌面 / 公共桌面 / 两者；参数3留空。只按精确文件名删除，不支持文件夹、路径或通配符。删除不进入回收站。";
@@ -509,6 +511,7 @@ function Invoke-ITBoundedCheck([string]$label, [scriptblock]$test, [int]$seconds
             b.AppendLine("$ErrorActionPreference='Stop'");
             b.AppendLine("$script:itAbortWorkflow=$false");
             if(steps.Exists(delegate(AutoStep x){return ApplicationTrafficService.IsAction(x.Type);}))b.AppendLine(ApplicationTrafficService.LoadHelper(steps.Exists(delegate(AutoStep x){return ApplicationTrafficService.IsWfp(x.Type);})) );
+            if(steps.Exists(delegate(AutoStep x){return IsDirectoryDeleteAction(x.Type);}))b.AppendLine(DirectoryDeleteHelper);
             if(steps.Exists(delegate(AutoStep x){return x.Type=="重命名文件"||x.Type=="重命名文件夹";}))b.AppendLine(RenameActionHelper);
             if(steps.Exists(delegate(AutoStep x){return x.Type=="停止服务"||x.Type=="结束进程";}))b.AppendLine(StopActionHelper);
             if(steps.Exists(delegate(AutoStep x){return AutomationBlockService.IsCondition(x.Type)||x.Type=="等待窗口";})) b.AppendLine(BoundedCheckHelper);
@@ -614,6 +617,7 @@ function Invoke-ITBoundedCheck([string]$label, [scriptblock]$test, [int]$seconds
                 switch(s.Type)
                 {
                     case "WFP禁止应用联网":case "WFP恢复应用联网":case "禁止应用联网":case "恢复应用联网":case "限制应用上传":case "取消应用上传限速":b.AppendLine("$itAppTrafficResult = "+ApplicationTrafficService.Call(s.Type,s.A,s.B)+"; Write-Host $itAppTrafficResult");break;
+                    case ClearDirectoryContents:case DeleteDirectory:b.AppendLine("Invoke-ITDirectoryDelete "+P(CheckDirectoryDeletePath(s.A))+" "+(s.Type==DeleteDirectory?"$true":"$false"));break;
                     case "重命名文件":case "重命名文件夹":b.AppendLine("Invoke-ITRenameItem "+P(CheckRenamePath(s.A))+" "+P(CheckRenameName(s.B))+" "+(s.Type=="重命名文件夹"?"$true":"$false"));break;
                     case "停止服务":b.AppendLine("Invoke-ITStopService "+P(CheckStopServiceName(s.A))+" "+StopActionTimeout(s.B,30));break;
                     case "结束进程":b.AppendLine("Invoke-ITEndProcess "+P(CheckEndProcessName(s.A))+" "+P(CheckProcessEndMode(s.B))+" "+StopActionTimeout(s.C,15));break;

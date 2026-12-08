@@ -52,7 +52,7 @@ done
 "${mono[@]}" "$MONO_PATH/mcs.exe" -out:"$repo/build/ApplicationWfpTests.exe" -r:"$repo/build/WinForms.exe" -r:System.Core.dll "$repo/tests/ApplicationWfpTests.cs"
 "${mono[@]}" "$repo/build/ApplicationWfpTests.exe"
 
-for name in ApplicationRestrictionTests NoLogBatTests; do
+for name in ApplicationRestrictionTests NoLogBatTests DirectoryDeleteTests; do
   "${mono[@]}" "$MONO_PATH/mcs.exe" -out:"$repo/build/$name.exe" -r:"$repo/build/WinForms.exe" -r:System.Core.dll "$repo/tests/$name.cs"
   "${mono[@]}" "$repo/build/$name.exe"
 done
