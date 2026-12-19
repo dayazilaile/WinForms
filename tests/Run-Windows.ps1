@@ -73,12 +73,15 @@ try {
     # Exercise the exact visible cleanup block with harmless files and no automation payload.
     $cleanupFolder = Join-Path ([IO.Path]::GetTempPath()) ('visible-cleanup-' + [Guid]::NewGuid())
     New-Item -ItemType Directory -Path $cleanupFolder | Out-Null
-    # The wrapper chains into the test file without quoting a batch path through /c or CALL.
-    [IO.File]::WriteAllText((Join-Path $cleanupFolder 'run-cleanup.cmd'),("@echo off"+[Environment]::NewLine+'"%IT_TOOLKIT_CLEANUP_FIXTURE%"'+[Environment]::NewLine))
     try {
         foreach ($expected in @(0, 7)) {
-            foreach ($locked in @($false, $true)) {
-                $fixture = Join-Path $cleanupFolder ("清理 O'Reilly &100%! (" + $expected + '-' + $locked + ').bat')
+            foreach ($locked in @($false, $true)) { foreach($called in @($false,$true)){
+                # Also check CALL returns to its parent, using a filename without percent expansion.
+                $name=if($called){"call-fixture-$expected-$locked.bat"}else{"清理 O'Reilly &100%! ($expected-$locked).bat"}
+                $fixture=Join-Path $cleanupFolder $name
+                $wrapper=@('@echo off','"%IT_TOOLKIT_CLEANUP_FIXTURE%"')
+                if($called){$wrapper=@('@echo off','call "%IT_TOOLKIT_CLEANUP_FIXTURE%"','set "CALLER_RC=%errorlevel%"','echo [CALLER RESUMED]','exit /b %CALLER_RC%')}
+                [IO.File]::WriteAllLines((Join-Path $cleanupFolder 'run-cleanup.cmd'),[string[]]$wrapper,[Text.Encoding]::ASCII)
                 $fixtureBody=[IO.File]::ReadAllText((Join-Path (Resolve-Path 'build\generated-tests') ('visible-cleanup-' + $expected + '.bat')))
                 [IO.File]::WriteAllText($fixture,$fixtureBody.Replace('@echo off',('@echo off'+[Environment]::NewLine+'echo [INVOKED]')), [Text.Encoding]::ASCII)
                 $env:IT_TOOLKIT_CLEANUP_FIXTURE = $fixture
@@ -102,11 +105,11 @@ try {
                         $result=$output.GetAwaiter().GetResult()+$errors.GetAwaiter().GetResult()
                         $code=$process.ExitCode
                     } finally { $process.Dispose() }
-                    if ($code -ne $expected -or (Test-Path -LiteralPath $fixture) -ne $locked -or $result.Contains('[WARNING]') -ne $locked -or -not $result.Contains('[INVOKED]')) { throw ('Visible cleanup failed, exit=' + $code + ', locked=' + $locked + ', fileStillExists=' + (Test-Path -LiteralPath $fixture) + ': ' + $result) }
-                    Write-Output ('PASS visible cleanup with original exit code ' + $expected + ', locked=' + $locked)
+                    if ($code -ne $expected -or (Test-Path -LiteralPath $fixture) -ne $locked -or $result.Contains('[WARNING]') -ne $locked -or -not $result.Contains('[INVOKED]') -or ($called -and -not $result.Contains('[CALLER RESUMED]')) -or $result.Contains('The batch file cannot be found')) { throw ('Visible cleanup failed, exit=' + $code + ', locked=' + $locked + ', fileStillExists=' + (Test-Path -LiteralPath $fixture) + ': ' + $result) }
+                    Write-Output ('PASS visible cleanup with original exit code ' + $expected + ', locked=' + $locked + ', called=' + $called)
                 }
                 finally { if ($null -ne $held) { $held.Dispose() } }
-            }
+            }}
         }
     }
     finally { Remove-Item Env:IT_TOOLKIT_CLEANUP_FIXTURE -ErrorAction SilentlyContinue; Remove-Item -LiteralPath $cleanupFolder -Recurse -Force }
