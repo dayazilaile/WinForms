@@ -13,7 +13,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Compile, test in an empty folder, and package Windows executable
         shell: powershell
-        run: ./tests/Run-Windows.ps1
+        run: |
+          try { ./tests/Run-Windows.ps1 }
+          catch {
+            $detail = ($_ | Out-String).Replace('%','%25').Replace([string][char]13,'').Replace([string][char]10,'%0A')
+            Write-Output ("::error title=Standalone Windows regression detail::" + $detail)
+            throw
+          }
       - name: Upload Windows package and UI previews
         if: always()
         uses: actions/upload-artifact@v4

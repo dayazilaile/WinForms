@@ -40,6 +40,22 @@ try{
  Check ([IO.File]::ReadAllText($repaired).Contains('shell32.dll,-21798') -and -not [IO.File]::Exists((Join-Path $ordinary 'desktop.ini'))) 'Missing localization is repaired only for an identified standard folder'
  Set-Item Function:Get-ITDirectoryLocalization $nativeKnownFolder
  if([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT){
+  [IO.File]::SetAttributes($repair,([IO.File]::GetAttributes($repair) -bor [IO.FileAttributes]::ReadOnly))
+  Add-Type -TypeDefinition @'
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public static class DirectoryLocalizationFixture {
+ [DllImport("shell32.dll", CharSet=CharSet.Unicode, ExactSpelling=true)]
+ private static extern int SHGetLocalizedName(string path, StringBuilder module, uint capacity, out int resource);
+ public static bool HasDownloadsDisplayName(string path) {
+  var module=new StringBuilder(1024);int resource;
+  return SHGetLocalizedName(path,module,(uint)module.Capacity,out resource)==0
+      && Math.Abs(resource)==21798 && module.ToString().EndsWith("shell32.dll",StringComparison.OrdinalIgnoreCase);
+ }
+}
+'@
+  Check ([DirectoryLocalizationFixture]::HasDownloadsDisplayName($repair)) 'The Windows Shell recognizes the restored Downloads display-name resource'
   $nativeDesktop=[Environment]::GetFolderPath([Environment+SpecialFolder]::DesktopDirectory)
   if($nativeDesktop -and [IO.Path]::IsPathRooted($nativeDesktop) -and -not $nativeDesktop.StartsWith('\\\\')){
    Check ((Get-ITDirectoryLocalization $nativeDesktop) -eq 21769) 'Windows Shell resolves actual current-user Desktop without modifying it'
