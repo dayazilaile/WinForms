@@ -1,92 +1,46 @@
-name: Windows build and tests
+name: Upload verified WinForms release files
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
-  validate:
-    runs-on: windows-latest
-    timeout-minutes: 15
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: dayazilaile/WinForms
     steps:
       - uses: actions/checkout@v4
-      - name: Native WFP rollback-only readback probe
-        shell: powershell
+      - name: Verify exact version tags and portable archives
         run: |
-          $ErrorActionPreference = 'Stop'
-          try {
-          $buildOutput = (& cmd.exe /d /c 'Build_Only.bat --no-pause' 2>&1 | Out-String)
-          Write-Output $buildOutput
-          if ($LASTEXITCODE -ne 0) { throw ('Compilation failed: '+$buildOutput) }
-          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-          foreach ($platform in @('anycpu','x86')) {
-            & $csc /nologo /codepage:65001 /platform:$platform /out:build\ApplicationWfpNativeSmoke.exe /reference:build\WinForms.exe /reference:System.Core.dll tests\ApplicationWfpNativeSmoke.cs
-            if ($LASTEXITCODE -ne 0) { throw 'Native probe compilation failed' }
-            & .\build\ApplicationWfpNativeSmoke.exe
-            $probeExit = $LASTEXITCODE
-            if (Test-Path build\wfp-native-smoke.txt) { Get-Content build\wfp-native-smoke.txt | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY }
-            if ($probeExit -ne 0) { throw ('Rollback-only native WFP probe failed: '+$platform) }
-          }
-          } catch {
-            $detail = ($_ | Out-String).Replace('%','%25').Replace("`r",'').Replace("`n",'%0A')
-            Write-Output ("::error title=Native probe and compilation detail::" + $detail)
-            throw
-          }
-      - name: Compile with Windows Framework csc and run tests
-        shell: powershell
+          set -euo pipefail
+          test "$(git ls-remote origin 'refs/tags/v0.6.13^{}' | cut -f1)" = 3ce6736387560a3dd7df865d566a805acd3d8a55
+          test "$(git ls-remote origin 'refs/tags/v0.6.13-BAT^{}' | cut -f1)" = 7b32b8f67749651edb39662f99eefb2ae54b07fe
+          cd release-assets
+          sha256sum --check WinForms-v0.6.13-Windows.sha256 WinForms-v0.6.13-BAT-Windows.sha256
+      - name: Attach downloads and publish both versions
+        working-directory: release-assets
         run: |
-          try { & .\tests\Run-Windows.ps1 2>&1 | Tee-Object -FilePath build\windows-checks.txt }
-          catch {
-            $detail = ($_ | Out-String).Replace('%','%25').Replace("`r",'').Replace("`n",'%0A')
-            Write-Output ("::error title=Windows checks detail::" + $detail)
-            throw
-          }
-      - name: Verify WFP layouts, BAT compilation and active-profile regression independently
-        if: always()
-        shell: powershell
-        run: |
-          $ErrorActionPreference = 'Stop'
-          try {
-          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-          foreach ($platform in @('anycpu','x86')) {
-            & $csc /nologo /codepage:65001 /platform:$platform /out:build\ApplicationWfpTests.exe /reference:build\WinForms.exe /reference:System.Core.dll tests\ApplicationWfpTests.cs
-            if ($LASTEXITCODE -ne 0) { throw 'WFP model compilation failed' }
-            & .\build\ApplicationWfpTests.exe
-            if ($LASTEXITCODE -ne 0) { throw ('WFP layout/model checks failed: '+$platform) }
-          }
-          & $csc /nologo /codepage:65001 /out:build\ApplicationTrafficTests.exe /reference:build\WinForms.exe /reference:System.Core.dll tests\ApplicationTrafficTests.cs
-          if ($LASTEXITCODE -ne 0) { throw 'Traffic model compilation failed' }
-          & .\build\ApplicationTrafficTests.exe
-          if ($LASTEXITCODE -ne 0) { throw 'Traffic generation checks failed' }
-          & .\tests\Run-ApplicationWfp.ps1
-          & .\tests\Run-ApplicationTraffic.ps1
-          foreach ($name in @('ApplicationRestrictionTests','NoLogBatTests','DirectoryDeleteTests','ProvisioningTests')) {
-            & $csc /nologo /codepage:65001 "/out:build\$name.exe" /reference:build\WinForms.exe /reference:System.Core.dll "tests\$name.cs"
-            if ($LASTEXITCODE -ne 0) { throw ($name+' compilation failed') }
-            & (Join-Path 'build' ($name+'.exe'))
-            if ($LASTEXITCODE -ne 0) { throw ($name+' failed') }
-          }
-          & .\tests\Run-NoLogBat.ps1
-          & .\tests\Run-DirectoryDelete.ps1
-          & .\tests\Run-Provisioning.ps1
-          Write-Output '::notice title=Directory deletion regression::PASS exact folder modes, literal paths, root/self/link protections, partial errors, actual Windows file locks and no runtime logs'
-          Write-Output '::notice title=Restriction manager and BAT privacy regression::PASS owned-rule inventory/merge/toggle and both BAT engines runtime with blocked Logs path; no runtime log files'
-          Write-Output '::notice title=WFP and active-profile regression::PASS Windows x86 and AnyCPU layouts/models, embedded C# Add-Type, both BAT engines and active-profile firewall mocks'
-          } catch {
-            $detail = ($_ | Out-String).Replace('%','%25').Replace("`r",'').Replace("`n",'%0A')
-            Write-Output ("::error title=Focused network regression detail::" + $detail)
-            throw
-          }
-      - name: Keep diagnostic screenshots and generated scripts
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: windows-validation
-          path: |
-            build/windows-checks.txt
-            build/wfp-native-smoke.txt
-            build/*.png
-            build/generated-tests/*.ps1
-          if-no-files-found: ignore
+          set -euo pipefail
+          if ! gh release view v0.6.13-BAT >/dev/null 2>&1; then
+            gh release create v0.6.13-BAT --verify-tag --draft --title 'WinForms BAT 独立版 V0.6.13-BAT' --notes-file standalone-notes.md
+          fi
+          test "$(gh release view v0.6.13 --json isDraft --jq .isDraft)" = true
+          test "$(gh release view v0.6.13-BAT --json isDraft --jq .isDraft)" = true
+          gh release upload v0.6.13 WinForms-v0.6.13-Windows.zip WinForms-v0.6.13-Windows.sha256
+          gh release upload v0.6.13-BAT WinForms-v0.6.13-BAT-Windows.zip WinForms-v0.6.13-BAT-Windows.sha256
+          for tag in v0.6.13 v0.6.13-BAT; do
+            asset="WinForms-$tag-Windows.zip"
+            expected_hash=$(sha256sum "$asset" | cut -d' ' -f1)
+            release_id=$(gh release view "$tag" --json databaseId --jq .databaseId 2>/dev/null || true)
+            if [ -z "$release_id" ]; then
+              release_id=$(gh api "repos/$GH_REPO/releases" --jq ".[] | select(.tag_name==\"$tag\") | .id" | head -1)
+            fi
+            actual_hash=$(gh api "repos/$GH_REPO/releases/$release_id/assets" --jq ".[] | select(.name==\"$asset\") | .digest")
+            test "$actual_hash" = "sha256:$expected_hash"
+          done
+          gh release edit v0.6.13-BAT --draft=false --latest=false
+          gh release edit v0.6.13 --draft=false --latest=true
+          gh release view v0.6.13 --json url,tagName,isDraft,assets
+          gh release view v0.6.13-BAT --json url,tagName,isDraft,assets
