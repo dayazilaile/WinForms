@@ -798,10 +798,13 @@ function Invoke-ITBoundedCheck([string]$label, [scriptblock]$test, [int]$seconds
                 text.AppendLine("echo Automation exit code: %RC%");
                 if(options.DeleteOnSuccess)
                 {
-                    // Keep deletion, the warning, and the exit in one CMD input line.
-                    // A multiline parenthesized block may reread the removed script.
-                    text.AppendLine("rem Clean up only this BAT in the current visible cmd session");
-                    text.AppendLine("del /f /q \"%IT_TOOLKIT_BAT%\" >nul 2>&1 & if exist \"%IT_TOOLKIT_BAT%\" echo [WARNING] BAT cleanup failed; remove this file manually. & exit /b %RC%");
+                    // Windows CMD may reopen its current batch even between commands
+                    // on one line. The optional cleanup shares the visible console and
+                    // waits until the original CMD has returned its workflow exit code.
+                    const string cleanup="Start-Sleep -Milliseconds 1500; $file=$env:IT_TOOLKIT_BAT; try { if(Test-Path -LiteralPath $file -PathType Leaf){ Remove-Item -LiteralPath $file -Force -ErrorAction Stop }; if([IO.File]::Exists($file)){throw 'BAT still exists'} } catch { Write-Host '[WARNING] BAT cleanup failed; remove this file manually.' }";
+                    text.AppendLine("rem Clean up only this BAT after CMD returns");
+                    text.AppendLine("start \"\" /b "+VisiblePowerShellCommand(cleanup,"-NonInteractive"));
+                    text.AppendLine("if errorlevel 1 echo [WARNING] BAT cleanup could not start; remove this file manually.");
                 }
                 else
                 {
