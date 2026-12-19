@@ -1,3 +1,10 @@
+WinForms V0.6.13
+BAT 自动化采用 07 蓝灰工作室界面，常用操作保留在工具栏。
+清空目录保留根层 desktop.ini 和原有属性。新增打开指定文件夹，修复 Ctrl+A 录入并提供按键列表。
+新增 · 待试用 → 主机名与 IPv4 配置。学生机多选后可按 MAC 升序预览分配并生成单个 BAT。
+升级保留 EXE 旁 Data 目录，机房清单位于 Data/students-v055.tsv。保留同版 Scripts。详细入口见 README。
+
+【以下为历史说明】
 【V0.6.0 · WinForms 项目命名统一与版本规则】
 - 窗口标题、侧栏、程序属性、报告、新导出文件、构建提示统一项目名称WinForms；移除整体“离线版/本地离线运行”字样。
 - 主程序/命名空间改为WinForms，编译输出build/WinForms.exe；独立版WinForms-BAT.exe，标签v0.6.0-BAT。同版13个共用源码一致，全部源码17个文件。

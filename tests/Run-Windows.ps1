@@ -56,7 +56,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw ('WFP mock/layout checks failed: '+$platform) }
     }
     & .\tests\Run-ApplicationWfp.ps1
-    foreach($name in @('ApplicationRestrictionTests','NoLogBatTests','DirectoryDeleteTests')) {
+    foreach($name in @('ApplicationRestrictionTests','NoLogBatTests','DirectoryDeleteTests','ProvisioningTests')) {
         & $compiler /nologo /codepage:65001 "/out:build\$name.exe" /reference:build\WinForms.exe /reference:System.Core.dll "tests\$name.cs"
         if($LASTEXITCODE -ne 0){throw ($name+' compilation failed')}
         & (Join-Path 'build' ($name+'.exe'))
@@ -64,7 +64,8 @@ try {
     }
     & .\tests\Run-NoLogBat.ps1
     & .\tests\Run-DirectoryDelete.ps1
-    & $compiler /nologo /codepage:65001 /out:build\NavigationUiTests.exe /reference:build\WinForms.exe /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll tests\NavigationUiTests.cs tests\AutomationActionsUiTests.cs tests\ApplicationTrafficUiTests.cs tests\ApplicationRestrictionsUiTests.cs
+    & .\tests\Run-Provisioning.ps1
+    & $compiler /nologo /codepage:65001 /out:build\NavigationUiTests.exe /reference:build\WinForms.exe /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll tests\NavigationUiTests.cs tests\AutomationActionsUiTests.cs tests\AutomationV0613UiTests.cs tests\ApplicationTrafficUiTests.cs tests\ApplicationRestrictionsUiTests.cs
     if ($LASTEXITCODE -ne 0) { throw 'UI test compilation failed' }
     & .\build\NavigationUiTests.exe
     if ($LASTEXITCODE -ne 0) { throw 'UI tests failed' }
@@ -82,10 +83,21 @@ try {
                 try {
                     # Allow cmd to read the script but deny deletion for the failure case.
                     if ($locked) { $held = [IO.File]::Open($fixture, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read) }
-                    $ErrorActionPreference = 'Continue'
-                    try { $result = (& cmd.exe /d /s /c '""%IT_TOOLKIT_CLEANUP_FIXTURE%""' 2>&1 | Out-String) }
-                    finally { $ErrorActionPreference = 'Stop' }
-                    $code = $LASTEXITCODE
+                    # Supply the command line directly so PowerShell 5.1 can't rewrite the nested quotes.
+                    $start=New-Object Diagnostics.ProcessStartInfo
+                    $start.FileName=$env:ComSpec
+                    $start.Arguments='/d /v:off /s /c ""%IT_TOOLKIT_CLEANUP_FIXTURE%""'
+                    $start.UseShellExecute=$false
+                    $start.RedirectStandardOutput=$true
+                    $start.RedirectStandardError=$true
+                    $process=[Diagnostics.Process]::Start($start)
+                    try {
+                        $output=$process.StandardOutput.ReadToEndAsync()
+                        $errors=$process.StandardError.ReadToEndAsync()
+                        if(-not $process.WaitForExit(15000)){ $process.Kill(); throw 'Visible cleanup fixture timed out' }
+                        $result=$output.GetAwaiter().GetResult()+$errors.GetAwaiter().GetResult()
+                        $code=$process.ExitCode
+                    } finally { $process.Dispose() }
                     if ($code -ne $expected -or (Test-Path -LiteralPath $fixture) -ne $locked -or $result.Contains('[WARNING]') -ne $locked) { throw ('Visible cleanup failed, exit=' + $code + ', locked=' + $locked + ': ' + $result) }
                     Write-Output ('PASS visible cleanup with original exit code ' + $expected + ', locked=' + $locked)
                 }

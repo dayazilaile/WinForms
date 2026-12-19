@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -32,6 +32,13 @@ namespace WinForms
                 state.Text="已处理 "+Count+" 台 · 发包不等于已开机";
             }
         }
+        private static AddressRosterEntry ToAddressRosterEntry(StudentMachine machine)
+        {
+            string name=machine.Name;
+            if(name.StartsWith("设备-",StringComparison.Ordinal)) name="";
+            return new AddressRosterEntry{Mac=machine.Mac,Name=name,Address=machine.IPv4};
+        }
+
         private ComboBox StudentChoice(FlowLayoutPanel bar,string caption,int width)
         {
             var panel=new Panel{Width=width,Height=60,Margin=new Padding(0,0,12,0)};panel.Controls.Add(new Label{Text=caption,Dock=DockStyle.Top,Height=22,ForeColor=Color.FromArgb(100,116,139)});
@@ -48,7 +55,23 @@ namespace WinForms
             var session=new PageSession(root,bar,stop,state);var results=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);bool changingRooms=false;
             var fullDetails=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
             Action showDetail=delegate{if(grid.CurrentRow==null)return;var machine=grid.CurrentRow.Tag as StudentMachine;if(machine==null)return;string full;if(!fullDetails.TryGetValue(machine.Mac,out full))full="机房："+machine.Room+"\r\n清单名称："+machine.Name+"\r\nIP："+machine.IPv4+"\r\nMAC："+machine.Mac+"\r\n结果："+Convert.ToString(grid.CurrentRow.Cells[4].Value);ShowStudentPowerDetails(full);};detail.Click+=delegate{showDetail();};grid.CellDoubleClick+=delegate(object sender,DataGridViewCellEventArgs e){if(e.RowIndex>=0)showDetail();};
-            var resultMenu=new ContextMenuStrip();resultMenu.Items.Add("查看完整结果").Click+=delegate{showDetail();};grid.ContextMenuStrip=resultMenu;root.Disposed+=delegate{resultMenu.Dispose();};grid.CellMouseDown+=delegate(object sender,DataGridViewCellMouseEventArgs e){if(e.Button==MouseButtons.Right&&e.RowIndex>=0){grid.ClearSelection();grid.CurrentCell=grid.Rows[e.RowIndex].Cells[Math.Max(0,e.ColumnIndex)];grid.Rows[e.RowIndex].Selected=true;}};
+            var resultMenu=new ContextMenuStrip();resultMenu.Items.Add("查看完整结果").Click+=delegate{showDetail();};grid.ContextMenuStrip=resultMenu;root.Disposed+=delegate{resultMenu.Dispose();};grid.CellMouseDown+=delegate(object sender,DataGridViewCellMouseEventArgs e){if(e.Button==MouseButtons.Right&&e.RowIndex>=0&&!grid.Rows[e.RowIndex].Selected){grid.ClearSelection();grid.CurrentCell=grid.Rows[e.RowIndex].Cells[Math.Max(0,e.ColumnIndex)];grid.Rows[e.RowIndex].Selected=true;}};
+            if(!powerTrial){
+                var assign=new ToolStripMenuItem("按 MAC 分配主机名和 IPv4（待试用）");
+                resultMenu.Items.Add(assign);
+                resultMenu.Opening+=delegate { assign.Enabled=grid.SelectedRows.Count>0 && studentMachines!=null && !session.Running; };
+                assign.Click+=delegate {
+                    if(studentMachines==null || session.Running) return;
+                    var selection=new List<AddressRosterEntry>();
+                    foreach(DataGridViewRow row in grid.SelectedRows)
+                        if(row.Tag is StudentMachine) selection.Add(ToAddressRosterEntry((StudentMachine)row.Tag));
+                    if(selection.Count==0){state.Text="请先选中要分配的学生机。";return;}
+                    var action=EditProvisioning(null,true,selection,studentMachines.ConvertAll(ToAddressRosterEntry));
+                    if(action==null) return;
+                    autoSteps.Add(action);
+                    SelectNavigationPage("主机名与 IPv4 配置");
+                };
+            }
             Action render=delegate {
                 if(!session.Alive)return;grid.SuspendLayout();try{grid.Rows.Clear();if(studentMachines==null)return;var chosen=room.SelectedItem as StudentRoomChoice;string query=search.Text.Trim();var rows=new List<DataGridViewRow>();
                     foreach(var item in studentMachines){if(chosen!=null&&!chosen.All&&!String.Equals(item.Room,chosen.Name,StringComparison.OrdinalIgnoreCase))continue;if(query.Length>0&&(item.Room+" "+item.Name+" "+item.IPv4+" "+item.Mac).IndexOf(query,StringComparison.OrdinalIgnoreCase)<0)continue;string result;results.TryGetValue(item.Mac,out result);var row=new DataGridViewRow();row.CreateCells(grid,item.Room,item.Name,item.IPv4,item.Mac,result??"未发送",item.Note);row.Tag=item;string full;if(fullDetails.TryGetValue(item.Mac,out full))row.Cells[4].ToolTipText=full;rows.Add(row);}if(rows.Count>0)grid.Rows.AddRange(rows.ToArray());

@@ -42,7 +42,7 @@ namespace WinForms
             AutoScaleMode = AutoScaleMode.Dpi;
             BeginDatabaseLoad();
 
-            Panel sidebar = new Panel { Dock = DockStyle.Left, Width = 260, BackColor = Navy };
+            Panel sidebar = new Panel { Dock = DockStyle.Left, Width = 218, BackColor = StudioSidebar };
             Panel footer = new Panel { Dock = DockStyle.Bottom, Height = 30, BackColor = Color.FromArgb(237, 241, 247) };
             status.Dock = DockStyle.Fill;
             status.TextAlign = ContentAlignment.MiddleLeft;
@@ -56,6 +56,7 @@ namespace WinForms
             Controls.Add(footer);
             Controls.Add(sidebar);
 
+            readAddressRoster=delegate { return (studentMachines??StudentRoster.Load(studentStorePath)).ConvertAll(ToAddressRosterEntry); };
             BuildNavigation(sidebar);
         }
 
@@ -86,6 +87,7 @@ namespace WinForms
         {
             if(NavigationCatalog.Find(name)==null)return;
             currentPage = name;
+            navigationTree.Invalidate();
             while(content.Controls.Count>0){Control old=content.Controls[0];content.Controls.Remove(old);old.Dispose();}
             switch (name)
             {
@@ -104,6 +106,7 @@ namespace WinForms
                 case "应用限网管理": BuildApplicationRestrictions(); break;
                 case "WFP原生禁网": case "应用联网与上传限速": BuildApplicationTraffic(); break;
                 case "BAT 自动化": case "BAT新增动作": BuildAutomation(); break;
+                case "主机名与 IPv4 配置": BuildAutomation(true); break;
                 case "Windows 管理入口": BuildToolLaunchers(); break;
                 case "电脑配置对比": BuildFieldTool("电脑配置对比", "采集系统、架构、CPU、主板、内存、显卡、磁盘和网卡配置，导出或对比。", ConfigurationCompareDialog); break;
                 case "网络持续检测": BuildFieldTool("网络持续检测", "持续检测网关/服务器的延迟、响应异常和波动，可导出逐条 CSV。", ContinuousNetworkDialog); break;
