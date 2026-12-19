@@ -7,7 +7,7 @@ using System.Windows.Forms;
 using WinForms;
 class StandaloneUiTests
 {
-    static int passed;static int uiErrors;
+    static int passed;static int uiErrors;static Exception firstUiError;
     static void Check(bool value,string name){if(!value)throw new Exception(name);Console.WriteLine("PASS "+name);passed++;}
     static T Field<T>(object instance,string name){return (T)instance.GetType().GetField(name,BindingFlags.Instance|BindingFlags.NonPublic).GetValue(instance);}
     static object Call(object instance,string name,params object[] args){return instance.GetType().GetMethod(name,BindingFlags.Instance|BindingFlags.NonPublic).Invoke(instance,args);}
@@ -17,7 +17,7 @@ class StandaloneUiTests
     static void Screenshot(Form form,string name){form.Refresh();Application.DoEvents();using(var image=new Bitmap(form.ClientSize.Width,form.ClientSize.Height)){try{using(var g=Graphics.FromImage(image))g.CopyFromScreen(form.PointToScreen(Point.Empty),Point.Empty,form.ClientSize);}catch(System.Runtime.InteropServices.ExternalException){form.DrawToBitmap(image,new Rectangle(Point.Empty,form.ClientSize));Console.WriteLine("Screenshot fallback: "+name);}image.Save(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,name));}}
     [STAThread]static int Main()
     {
-        Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Application.ThreadException+=delegate(object sender,System.Threading.ThreadExceptionEventArgs e){uiErrors++;Console.Error.WriteLine(e.Exception);};
+        Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Application.ThreadException+=delegate(object sender,System.Threading.ThreadExceptionEventArgs e){uiErrors++;if(firstUiError==null)firstUiError=e.Exception;Console.Error.WriteLine(e.Exception);};
         try{using(var main=new MainForm()){
             main.Show();Application.DoEvents();
             Check(main.Text=="WinForms BAT 自动化独立版 V0.6.13-BAT"&&Find<TreeView>(main).Length==0&&Find<DataGridView>(main).Length==1,"Standalone opens directly in BAT editor without toolkit navigation");
@@ -78,7 +78,7 @@ class StandaloneUiTests
             passed+=AutomationActionsUiTests.Run(main);
             passed+=ApplicationTrafficUiTests.RunEditors(main);
             main.Close();var wait=System.Diagnostics.Stopwatch.StartNew();Pump(()=>wait.ElapsedMilliseconds>=3200,10000);
-            Check(physicalReads==2&&physicalMoves==1,"Cancelled capture timers never run after standalone editor closes");Check(uiErrors==0,"Standalone has no unhandled UI exceptions");
+            Check(physicalReads==2&&physicalMoves==1,"Cancelled capture timers never run after standalone editor closes");Check(uiErrors==0,"Standalone has no unhandled UI exceptions. First: "+firstUiError);
         }Console.WriteLine("STANDALONE UI TOTAL PASS "+passed);return 0;}catch(Exception ex){Console.Error.WriteLine(ex);return 1;}
     }
 }

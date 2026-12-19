@@ -104,9 +104,14 @@ try {
                         $output=$process.StandardOutput.ReadToEndAsync()
                         $errors=$process.StandardError.ReadToEndAsync()
                         if(-not $process.WaitForExit(15000)){ $process.Kill(); throw 'Visible cleanup fixture timed out' }
+                        if(-not [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($output,$errors),10000)){throw 'Visible cleanup output did not close'}
                         $result=$output.GetAwaiter().GetResult()+$errors.GetAwaiter().GetResult()
                         $code=$process.ExitCode
                     } finally { $process.Dispose() }
+                    if(-not $locked){
+                        $clock=[Diagnostics.Stopwatch]::StartNew()
+                        while((Test-Path -LiteralPath $fixture) -and $clock.Elapsed.TotalSeconds -lt 8){Start-Sleep -Milliseconds 100}
+                    }
                     if ($code -ne $expected -or (Test-Path -LiteralPath $fixture) -ne $locked -or $result.Contains('[WARNING]') -ne $locked -or -not $result.Contains('[INVOKED]') -or ($called -and -not $result.Contains('[CALLER RESUMED]')) -or $result.Contains('The batch file cannot be found')) { throw ('Visible cleanup failed, exit=' + $code + ', locked=' + $locked + ', called=' + $called + ', fileStillExists=' + (Test-Path -LiteralPath $fixture) + ': ' + $result) }
                     Write-Output ('PASS visible cleanup with original exit code ' + $expected + ', locked=' + $locked + ', called=' + $called)
                 }

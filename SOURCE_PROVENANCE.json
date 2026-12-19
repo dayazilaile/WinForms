@@ -1,9 +1,9 @@
 {
   "repository": "https://github.com/dayazilaile/WinForms",
   "base_tag": "v0.6.13",
-  "base_commit": "f4cc204f768eadecc57dbe6831abd40695a1821c",
+  "base_commit": "3ce6736387560a3dd7df865d566a805acd3d8a55",
   "unchanged_sources_sha256": {
-    "src/AutomationService.cs": "d71e9b4ca5718aacbe5226a4b66ce280907c22c50eda3e0eda89fa9046f12019",
+    "src/AutomationService.cs": "6214b72cf0518434ac499eaf2cd42d53b917cbd268f2db8ca5f7c2f7f2f4eaee",
     "src/AutomationFlow.cs": "aaa33ed80282f0059a6e55d6b4343683cec66368fb5e32a5e85b6c382dced1f9",
     "src/AutomationBlockService.cs": "4ec88def6cc862e907e3f9c7b875e457d2f64396c09102cf2ec0547287e38100",
     "src/MainForm.Automation.cs": "7c18e27e610e43d1afb9e22d1943f6d9ec465289653c6824f6a2b9b147b03b57",
