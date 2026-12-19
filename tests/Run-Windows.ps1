@@ -73,20 +73,24 @@ try {
     # Exercise the exact visible cleanup block with harmless files and no automation payload.
     $cleanupFolder = Join-Path ([IO.Path]::GetTempPath()) ('visible-cleanup-' + [Guid]::NewGuid())
     New-Item -ItemType Directory -Path $cleanupFolder | Out-Null
+    # The wrapper chains into the test file without quoting a batch path through /c or CALL.
+    [IO.File]::WriteAllText((Join-Path $cleanupFolder 'run-cleanup.cmd'),("@echo off"+[Environment]::NewLine+'"%IT_TOOLKIT_CLEANUP_FIXTURE%"'+[Environment]::NewLine))
     try {
         foreach ($expected in @(0, 7)) {
             foreach ($locked in @($false, $true)) {
                 $fixture = Join-Path $cleanupFolder ("清理 O'Reilly &100%! (" + $expected + '-' + $locked + ').bat')
-                Copy-Item -LiteralPath (Join-Path 'build\generated-tests' ('visible-cleanup-' + $expected + '.bat')) -Destination $fixture
+                $fixtureBody=[IO.File]::ReadAllText((Join-Path (Resolve-Path 'build\generated-tests') ('visible-cleanup-' + $expected + '.bat')))
+                [IO.File]::WriteAllText($fixture,$fixtureBody.Replace('@echo off',('@echo off'+[Environment]::NewLine+'echo [INVOKED]')), [Text.Encoding]::ASCII)
                 $env:IT_TOOLKIT_CLEANUP_FIXTURE = $fixture
                 $held = $null
                 try {
                     # Allow cmd to read the script but deny deletion for the failure case.
                     if ($locked) { $held = [IO.File]::Open($fixture, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read) }
-                    # Supply the command line directly so PowerShell 5.1 can't rewrite the nested quotes.
+                    # Pass an ASCII wrapper name and let cmd expand the literal path inside the wrapper.
                     $start=New-Object Diagnostics.ProcessStartInfo
                     $start.FileName=$env:ComSpec
-                    $start.Arguments='/d /v:off /s /c ""%IT_TOOLKIT_CLEANUP_FIXTURE%""'
+                    $start.Arguments='/d /v:off /c run-cleanup.cmd'
+                    $start.WorkingDirectory=$cleanupFolder
                     $start.UseShellExecute=$false
                     $start.RedirectStandardOutput=$true
                     $start.RedirectStandardError=$true
@@ -98,7 +102,7 @@ try {
                         $result=$output.GetAwaiter().GetResult()+$errors.GetAwaiter().GetResult()
                         $code=$process.ExitCode
                     } finally { $process.Dispose() }
-                    if ($code -ne $expected -or (Test-Path -LiteralPath $fixture) -ne $locked -or $result.Contains('[WARNING]') -ne $locked) { throw ('Visible cleanup failed, exit=' + $code + ', locked=' + $locked + ': ' + $result) }
+                    if ($code -ne $expected -or (Test-Path -LiteralPath $fixture) -ne $locked -or $result.Contains('[WARNING]') -ne $locked -or -not $result.Contains('[INVOKED]')) { throw ('Visible cleanup failed, exit=' + $code + ', locked=' + $locked + ', fileStillExists=' + (Test-Path -LiteralPath $fixture) + ': ' + $result) }
                     Write-Output ('PASS visible cleanup with original exit code ' + $expected + ', locked=' + $locked)
                 }
                 finally { if ($null -ne $held) { $held.Dispose() } }
