@@ -5,3 +5,5 @@ using System.Reflection;
 [assembly:AssemblyVersion(WinForms.ProductInfo.AssemblyVersion)]
 [assembly:AssemblyFileVersion(WinForms.ProductInfo.AssemblyVersion)]
 [assembly:AssemblyInformationalVersion(WinForms.ProductInfo.Version+"-BAT")]
+
+[assembly:System.Runtime.CompilerServices.InternalsVisibleTo("ProvisioningTests")]

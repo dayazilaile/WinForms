@@ -1,4 +1,16 @@
-# WinForms BAT自动化独立版 V0.6.12-BAT
+# WinForms BAT 自动化独立版 V0.6.13-BAT
+
+双击 `WinForms-BAT.exe` 打开 BAT 编辑器。保留同版 `Scripts`。生成给目标机的自动化脚本是单个 BAT。
+
+- 采用 07 蓝灰工作室界面，序号列可拖动，右键可编辑或复制，生成选项放在工具栏。
+- 清空文件夹保留所选目录、目录属性与根层 desktop.ini。普通文件和子目录照常清除。
+- 新增打开指定文件夹，修复 Ctrl+A 录入，支持从列表选择扩展按键。
+- 在“添加动作”里选择“按主机名设置 IPv4”或“按 MAC 分配主机名和 IPv4”。按 MAC 分配时，每行输入一个 MAC，也可用 Tab 附上原主机名和原 IPv4。核对预览后加入工作流，再生成 BAT。
+- 地址分配须以管理员运行，失败会在控制台显示。网络恢复备份保存在 BAT 旁的 `Backups/Network`。改名在手动重启后生效。
+
+[下载独立版](https://github.com/dayazilaile/WinForms/releases/tag/v0.6.13-BAT) · [下载完整工具箱](https://github.com/dayazilaile/WinForms/releases/tag/v0.6.13)
+
+## 历史版本
 
 v0.6.12新增“清空指定文件夹内容”和“删除指定文件夹”，可浏览选择路径，分别保留/删除目标本身。包含隐藏项、普通只读文件；不进回收站、不写运行日志。添加时确认，运行时才执行；重要内容请先备份。21份共用源码从同版工具箱重新提取，详见docs/BAT目录清理.md与docs/validation-v0612.json。
 

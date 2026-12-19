@@ -34,6 +34,51 @@ function Get-ITDirectoryDeleteItem([string]$path) {
  try{return Microsoft.PowerShell.Management\Get-Item -LiteralPath $path -Force -ErrorAction Stop}
  catch [System.Management.Automation.ItemNotFoundException] {return $null}
 }
+function Get-ITDirectoryLocalization([string]$full) {
+ if([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT){return 0}
+ if(-not ('ITKnownFolderPath' -as [type])){
+  Add-Type -ErrorAction Stop -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class ITKnownFolderPath {
+ [DllImport(""shell32.dll"")] private static extern int SHGetKnownFolderPath(ref Guid id, uint flags, IntPtr token, out IntPtr path);
+ public static string Current(string id) {
+  var folder=new Guid(id); IntPtr path;
+  int result=SHGetKnownFolderPath(ref folder,0x4000,IntPtr.Zero,out path);
+  try { return result==0 ? Marshal.PtrToStringUni(path) : null; }
+  finally { if(path!=IntPtr.Zero) Marshal.FreeCoTaskMem(path); }
+ }
+}
+'@
+ }
+ $folders=@(
+  @{Id='B4BFCC3A-DB2C-424C-B029-7FE99A87C641';Resource=21769},
+  @{Id='FDD39AD0-238F-46AF-ADB4-6C85480369C7';Resource=21770},
+  @{Id='374DE290-123F-4565-9164-39C4925E467B';Resource=21798},
+  @{Id='4BD8D571-6D19-48D3-BE97-422220080E43';Resource=21790},
+  @{Id='33E28130-4E1E-4676-835A-98395C3BC3BB';Resource=21779},
+  @{Id='18989B1D-99B5-455B-841C-AB7C74E4DDFC';Resource=21791}
+ )
+ $matches=@(foreach($folder in $folders){
+  $path=[ITKnownFolderPath]::Current($folder.Id)
+  if(-not [string]::IsNullOrWhiteSpace($path) -and $full -ieq [IO.Path]::GetFullPath($path).TrimEnd([char]92)){ $folder.Resource }
+ })
+ if($matches.Count -eq 1){return $matches[0]}
+ return 0
+}
+function Restore-ITDirectoryLocalization([string]$full,[int]$resource) {
+ $ini=Join-Path $full 'desktop.ini'
+ if($null -ne (Get-ITDirectoryDeleteItem $ini)){return}
+ Assert-ITDirectoryDeleteNoLinks $full
+ $stream=[IO.File]::Open($ini,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+ try {
+  $writer=New-Object IO.StreamWriter($stream,[Text.Encoding]::Unicode)
+  try{$writer.WriteLine('[.ShellClassInfo]');$writer.WriteLine(('LocalizedResourceName=@%SystemRoot%\system32\shell32.dll,-'+$resource))}
+  finally{$writer.Dispose()}
+ } finally {$stream.Dispose()}
+ [IO.File]::SetAttributes($ini,[IO.FileAttributes]::Hidden -bor [IO.FileAttributes]::System)
+ Write-Host '已补回当前账户标准文件夹的本地化配置。'
+}
 function Assert-ITDirectoryDeleteLocation([string]$full,[bool]$removeRoot) {
  $root=[IO.Path]::GetPathRoot($full);$separator=[IO.Path]::DirectorySeparatorChar
  if([string]::IsNullOrEmpty($root) -or $full -ieq $root.TrimEnd($separator,[IO.Path]::AltDirectorySeparatorChar)){throw '禁止清理磁盘或共享根目录'}
@@ -78,11 +123,15 @@ function Invoke-ITDirectoryDelete([string]$path,[bool]$removeRoot) {
   $target=Get-ITDirectoryDeleteItem $full
   if($null -eq $target){Write-Host ('[SKIP] 目录不存在，未删除：'+$full);return}
   if(-not $target.PSIsContainer){throw '目标是文件，不是文件夹'}
+  $localization=Get-ITDirectoryLocalization $full
+  if($removeRoot -and $localization -gt 0){throw '不能删除标准用户文件夹本身，请选择普通子文件夹'}
+  $rootIni=Join-Path $full 'desktop.ini'
   $entries=New-Object 'Collections.Generic.List[object]';$stack=New-Object 'Collections.Generic.Stack[object]';$stack.Push([pscustomobject]@{Item=$target;Depth=0})
   while($stack.Count -gt 0){$node=$stack.Pop();$dir=$node.Item;$active=$dir.FullName;Assert-ITDirectoryDeleteNoLinks $dir.FullName;if($node.Depth -gt 128){throw '目录超过128层，预检停止，未删除'};$entries.Add($dir)
    foreach($childPath in [IO.Directory]::EnumerateFileSystemEntries($dir.FullName)){
     $child=Get-ITDirectoryDeleteItem $childPath;if($null -eq $child){continue}
     if(($child.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw ('目标树含链接/重解析点，预检停止，未删除：'+$child.FullName)}
+    if(-not $removeRoot -and -not $child.PSIsContainer -and $child.FullName -ieq $rootIni){continue}
     if($child.PSIsContainer){$stack.Push([pscustomobject]@{Item=$child;Depth=$node.Depth+1})}else{$entries.Add($child)};if($entries.Count+$stack.Count -gt 200000){throw '目录超过20万项，预检停止，未删除'}
    }
    if($entries.Count+$stack.Count -gt 200000){throw '目录超过20万项，预检停止，未删除'}
@@ -93,7 +142,9 @@ function Invoke-ITDirectoryDelete([string]$path,[bool]$removeRoot) {
    Remove-ITDirectoryDeleteEntry $now;if($now.PSIsContainer){$folders++}else{$files++}
   }
   Assert-ITDirectoryDeleteNoLinks $full;$after=Get-ITDirectoryDeleteItem $full
-  if($removeRoot){if($null -ne $after){throw '删除后目标目录仍存在'}}else{if($null -eq $after -or -not $after.PSIsContainer){throw '无法确认保留的目标目录'};if(@(Microsoft.PowerShell.Management\Get-ChildItem -LiteralPath $full -Force -ErrorAction Stop).Count){throw '清理后仍有内容（可能被其他程序新建）'}}
+  if($removeRoot){if($null -ne $after){throw '删除后目标目录仍存在'}}else{if($null -eq $after -or -not $after.PSIsContainer){throw '无法确认保留的目标目录'};$remaining=@(Microsoft.PowerShell.Management\Get-ChildItem -LiteralPath $full -Force -ErrorAction Stop | Where-Object {$_.PSIsContainer -or $_.FullName -ine $rootIni})
+   if($remaining.Count){throw '清理后仍有普通内容（可能被其他程序新建）'}
+   if($localization -gt 0 -and -not $full.StartsWith('\\')){Restore-ITDirectoryLocalization $full $localization}}
   Write-Host ('[OK] 已删除文件 '+$files+' 个、文件夹 '+$folders+' 个；'+$(if($removeRoot){'目标文件夹已删除'}else{'目标文件夹已保留'}))
  }catch{$script:itAbortWorkflow=$true;throw ('目录清理未完成；已删除文件='+$files+'，文件夹='+$folders+'；已删除内容无法回滚；失败位置='+$active+'；'+$_.Exception.Message)}
 }

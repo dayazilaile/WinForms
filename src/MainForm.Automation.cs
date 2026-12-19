@@ -17,11 +17,13 @@ namespace WinForms
             public int Index;
             public AutoStepDragToken(DataGridView source,int index) { Source=source; Index=index; }
         }
-        private void BuildAutomation()
+        private void BuildAutomation(bool addressTrial=false)
         {
             FlowLayoutPanel bar;
-            Panel page=Page("BAT 自动化", "可拖动排序的动作编辑器 · 两种 BAT 生成方式 · 可选 UAC 提权、启动延时、隐藏窗口及流程末尾自删除", out bar);
-            bar.Height=105; bar.WrapContents=true; bar.AutoScroll=true;
+            Label count;
+            Panel editor=BuildAutomationLayout(out bar,out count);
+            FlowLayoutPanel moreBar=AutomationToolbar();
+            moreBar.Name="automationEditingToolbar";
 
             // Actions are the focus. Execution/export settings are stored separately.
             Panel optionsPanel=new Panel { Dock=DockStyle.Top,Height=157,BackColor=Color.White };
@@ -41,24 +43,32 @@ namespace WinForms
             CheckBox diagnosticMode=new CheckBox { Text="启用跨机房环境诊断（隐藏运行也有效）",Left=247,Top=115,Width=470,Height=31,Checked=true,ForeColor=Navy };
             optionsPanel.Controls.AddRange(new Control[]{optionsTitle,engineLabel,engineChoice,hideConsole,deleteOnSuccess,delayLabel,startupDelay,delayUnit,runAsAdmin,diagnosticMode});
 
-            SplitContainer split=new SplitContainer { Dock=DockStyle.Fill,Orientation=Orientation.Horizontal,SplitterDistance=230,Panel1MinSize=140,Panel2MinSize=90 };
             DataGridView steps=Grid();
-            // Drag handle is deliberately restricted to the FIRST column.
-            // Dragging parameter cells will not accidentally reorder actions.
+            steps.Name="automationSteps";
             steps.AllowDrop=true;
-            AddColumn(steps,"handle","拖动",55,false);
-            AddColumn(steps,"no","序号",55,false);AddColumn(steps,"action","动作",130,false);
-            AddColumn(steps,"a","参数1",255,true);AddColumn(steps,"b","参数2",170,false);AddColumn(steps,"c","参数3",150,false);
-            foreach(DataGridViewColumn column in steps.Columns) column.SortMode=DataGridViewColumnSortMode.NotSortable;
-            steps.Columns["handle"].DefaultCellStyle.Alignment=DataGridViewContentAlignment.MiddleCenter;
-            steps.Columns["handle"].DefaultCellStyle.Font=new Font("Segoe UI Symbol",14F,FontStyle.Bold);
-            steps.Columns["handle"].ToolTipText="按住 ☰，拖动到目标位置即可调整动作顺序";
-            split.Panel1.Controls.Add(steps);
-            RichTextBox preview=ReadBox();split.Panel2.Controls.Add(preview);
-            Panel editor=new Panel { Dock=DockStyle.Fill,BackColor=Color.White };
-            editor.Controls.Add(split);
-            editor.Controls.Add(optionsPanel);
-            page.Controls["pageBody"].Controls.Add(ContentCard(editor));
+            ConfigureAutomationGrid(steps);
+            RichTextBox preview=ReadBox();
+            preview.Name="automationPreview";
+            var details=new TabControl { Name="automationDetails", Dock=DockStyle.Bottom, Height=220, Visible=false };
+            var settingsTab=new TabPage("生成选项") { BackColor=Color.White, AutoScroll=true };
+            settingsTab.AutoScrollMinSize=new Size(794,157);
+            settingsTab.Controls.Add(optionsPanel);
+            var previewTab=new TabPage("流程预览") { BackColor=Color.White, Padding=new Padding(8) };
+            previewTab.Controls.Add(preview);
+            details.TabPages.Add(settingsTab);
+            details.TabPages.Add(previewTab);
+
+            editor.Controls.Add(steps);
+            editor.Controls.Add(details);
+            editor.Controls.Add(moreBar);
+            moreBar.Visible=false;
+            var stepMenu=new ContextMenuStrip();
+            steps.ContextMenuStrip=stepMenu;
+            steps.Disposed+=delegate { stepMenu.Dispose(); };
+            steps.CellMouseDown+=delegate(object sender,DataGridViewCellMouseEventArgs e) {
+                if(e.Button==MouseButtons.Right && e.RowIndex>=0)
+                    steps.CurrentCell=steps.Rows[e.RowIndex].Cells["action"];
+            };
 
             Func<AutoWorkflowSettings> readOptions=delegate {
                 return new AutoWorkflowSettings {
@@ -77,10 +87,11 @@ namespace WinForms
                 deleteOnSuccess.Enabled=true;
                 steps.Rows.Clear();
                 for(int i=0;i<autoSteps.Count;i++){
-                    AutoStep x=autoSteps[i];steps.Rows.Add("☰",i+1,x.Type,x.A,x.B,x.C);
+                    AutoStep x=autoSteps[i];steps.Rows.Add(i+1,x.Type,AutomationParameterText(x));
                 }
+                count.Text="共 "+autoSteps.Count+" 个动作";
                 StringBuilder b=new StringBuilder("【当前动作流程】\r\n");
-                b.AppendLine("排序：按住 ☰ 拖动。复用：选中一行后点“复制动作”或按 Ctrl+D，普通动作副本插在下一行，条件/重试块整块复制、拖动与删除；双击条件可编辑两个分支。");
+                b.AppendLine("排序：按住序号列拖动。复用：选中一行后点“复制动作”或按 Ctrl+D，普通动作副本插在下一行，条件/重试块整块复制、拖动与删除；双击条件可编辑两个分支。");
                 if(autoSteps.Count==0)b.AppendLine("尚无动作，请点击『添加动作』。");
                 for(int i=0;i<autoSteps.Count;i++)b.AppendLine((i+1)+". "+autoSteps[i]);
                 b.AppendLine("\r\n【脚本生成选项】");
@@ -98,11 +109,13 @@ namespace WinForms
                     b.AppendLine("清空回收站：永久删除 BAT 实际运行账户在所有驱动器的回收站内容；提权使用其他管理员账户时，清理的是该账户。");
                 if(autoSteps.Exists(delegate(AutoStep x){return x!=null && x.Type=="删除桌面指定文件";}))
                     b.AppendLine("桌面文件清理：精确名称，不使用通配符，不清理目录。当前用户桌面指 BAT 实际运行账户；以其他管理员账户提权时需注意账户不同。公共桌面影响所有用户，删除不可从回收站恢复。");
-                if(autoSteps.Exists(delegate(AutoStep x){return x!=null&&AutomationService.IsDirectoryDeleteAction(x.Type);}))b.AppendLine("目录清理：清空内容会保留目标文件夹；删除文件夹会连同它本身删除。隐藏项包含在内，不进回收站；遇链接/占用/权限错误停止，部分删除不能回滚，不生成运行日志。");
+                if(autoSteps.Exists(delegate(AutoStep x){return x!=null&&AutomationService.IsDirectoryDeleteAction(x.Type);}))b.AppendLine("目录清理：清空内容会保留目标文件夹及其根层 desktop.ini；删除文件夹会连同它本身删除。隐藏项包含在内，不进回收站；遇链接/占用/权限错误停止，部分删除不能回滚，不生成运行日志。");
                 b.AppendLine("等待窗口默认最多 120 秒；条件判断超过 120 秒或报错即停止后续动作，按末尾删除开关清理。明确不成立仍走否则分支。");
                 b.AppendLine("等待窗口只判断出现，不会自动聚焦；要发送回车前请添加『激活窗口』或点击目标输入框。");
                 b.AppendLine("鼠标坐标和窗口焦点依赖目标电脑 DPI、权限、分辨率和交互会话，请先测试。");
                 b.AppendLine("网络操作需要管理员权限，执行前备份当前 IPv4 配置。静态 IP 批量应用须避免地址冲突。");
+                if(autoSteps.Exists(x=>AddressProvisioning.IsAction(x.Type)))
+                    b.AppendLine("分配动作会核对目标地址，拒绝已知冲突。MAC 分配只应用本机匹配条目，改名需手动重启。");
                 b.AppendLine(hasFormat ? "【高风险】包含格式化卷：不能隐藏运行；BAT 可选择在末尾自删，请核实目标机盘符。" :
                     "脚本到达收尾阶段时不论此前动作成功或失败都尝试自删除；系统断电或强制终止除外。");
                 preview.Text=b.ToString();
@@ -213,21 +226,26 @@ namespace WinForms
                 using(Pen pen=new Pen(Color.FromArgb(36,124,220),3F))
                     e.Graphics.DrawLine(pen,0,y,steps.ClientSize.Width-2,y);
             };
-            Action(bar,"添加动作",delegate {var added=EditStep(null);if(added!=null){autoSteps.AddRange(added);show();}},true);
+            AutomationButton(bar,"添加动作",AutomationIcon.Add,delegate {var added=EditStep(null);if(added!=null){autoSteps.AddRange(added);show();SelectAutoStepRow(steps,autoSteps.Count-1);}},false);
             Action editSelected=delegate{int i=steps.CurrentRow==null?-1:steps.CurrentRow.Index;if(i<0)return;try{var range=AutomationBlockService.Range(autoSteps,i);List<AutoStep> edited;if(AutomationBlockService.IsCondition(autoSteps[range.Start].Type))edited=EditConditionBlock(autoSteps,range);else{range=new AutoStepRange{Start=i,Count=1};edited=EditStep(autoSteps[i]);}if(edited!=null){autoSteps.RemoveRange(range.Start,range.Count);autoSteps.InsertRange(range.Start,edited);show();SelectAutoStepRow(steps,range.Start);}}catch(Exception ex){MessageBox.Show(this,ex.Message,"编辑动作");}};
-            Action(bar,"编辑动作",delegate{editSelected();},false);
-            Action(bar,"删除动作",delegate {int i=steps.CurrentRow==null?-1:steps.CurrentRow.Index;if(i<0)return;try{var range=AutomationBlockService.Range(autoSteps,i);if(ConfirmAction("删除动作","删除第 "+(range.Start+1)+" 行"+(range.Count>1?"及其完整条件/重试块（共 "+range.Count+" 行）":"")+"？")){autoSteps.RemoveRange(range.Start,range.Count);show();}}catch(Exception ex){MessageBox.Show(this,ex.Message);}},false);
+            AutomationButton(moreBar,"编辑动作",AutomationIcon.None,delegate{editSelected();},false);
+            stepMenu.Items.Add("编辑动作",null,delegate{editSelected();});
+            EventHandler deleteSelected=delegate {int i=steps.CurrentRow==null?-1:steps.CurrentRow.Index;if(i<0)return;try{var range=AutomationBlockService.Range(autoSteps,i);if(ConfirmAction("删除动作","删除第 "+(range.Start+1)+" 行"+(range.Count>1?"及其完整条件/重试块（共 "+range.Count+" 行）":"")+"？")){autoSteps.RemoveRange(range.Start,range.Count);show();}}catch(Exception ex){MessageBox.Show(this,ex.Message);}};
+            AutomationButton(moreBar,"删除动作",AutomationIcon.None,deleteSelected,false);
+            stepMenu.Items.Add("删除动作",null,deleteSelected);
             Action duplicate=delegate {
                 int i=steps.CurrentRow==null?-1:steps.CurrentRow.Index;if(i<0||i>=autoSteps.Count)return;
                 try{var range=AutomationBlockService.Range(autoSteps,i);var copy=AutomationBlockService.CopyRange(autoSteps,range.Start,range.Count);int next=range.Start+range.Count;autoSteps.InsertRange(next,copy);show();SelectAutoStepRow(steps,next);}catch(Exception ex){MessageBox.Show(this,ex.Message,"复制动作");}
             };
-            Action(bar,"复制动作",delegate{duplicate();},false);
+            AutomationButton(moreBar,"复制动作",AutomationIcon.None,delegate{duplicate();},false);
+            stepMenu.Items.Add("复制动作",null,delegate{duplicate();});
+            stepMenu.Opening+=delegate(object sender,System.ComponentModel.CancelEventArgs e){e.Cancel=steps.CurrentRow==null;};
             steps.KeyDown+=delegate(object sender,KeyEventArgs e){if(e.Control&&e.KeyCode==Keys.D){duplicate();e.Handled=true;e.SuppressKeyPress=true;}};
-            Action(bar,"保存流程",delegate {using(SaveFileDialog d=new SaveFileDialog()){d.InitialDirectory=AppDomain.CurrentDomain.BaseDirectory;
+            EventHandler saveFlow=delegate {using(SaveFileDialog d=new SaveFileDialog()){d.InitialDirectory=AppDomain.CurrentDomain.BaseDirectory;
                 d.Filter="自动化工作流 (*.workflow.txt)|*.workflow.txt";d.FileName="我的自动化流程.workflow.txt";
                 if(d.ShowDialog(this)==DialogResult.OK){try{AutomationService.Save(d.FileName,autoSteps,readOptions());MessageBox.Show(this,"流程和生成选项均已保存。","保存成功");}catch(Exception ex){MessageBox.Show(this,ex.Message);}}
-            }},false);
-            Action(bar,"打开流程",delegate {using(OpenFileDialog d=new OpenFileDialog()){
+            }};
+            AutomationButton(bar,"打开流程",AutomationIcon.Folder,delegate {using(OpenFileDialog d=new OpenFileDialog()){
                 d.Filter="自动化工作流 (*.workflow.txt)|*.workflow.txt";
                 if(d.ShowDialog(this)==DialogResult.OK){try{
                     AutoWorkflowSettings settings;autoSteps=AutomationService.Load(d.FileName,out settings);
@@ -240,7 +258,8 @@ namespace WinForms
                     show();
                 }catch(Exception ex){MessageBox.Show(this,"加载失败："+ex.Message);}}
             }},false);
-            Action(bar,"生成 BAT",delegate {using(SaveFileDialog d=new SaveFileDialog()){d.InitialDirectory=AppDomain.CurrentDomain.BaseDirectory;
+            AutomationButton(bar,"保存流程",AutomationIcon.Save,saveFlow,false);
+            AutomationButton(bar,"生成 BAT",AutomationIcon.Play,delegate {using(SaveFileDialog d=new SaveFileDialog()){d.InitialDirectory=AppDomain.CurrentDomain.BaseDirectory;
                 d.Filter="BAT 批处理 (*.bat)|*.bat";
                 d.FileName=engineChoice.SelectedIndex==1?"桌面自动化_传统兼容.bat":"桌面自动化_SendInput.bat";
                 if(d.ShowDialog(this)==DialogResult.OK){try{
@@ -255,21 +274,51 @@ namespace WinForms
                         "\r\n目标电脑无需安装本工具箱，请先测试。","生成成功");
                 }catch(Exception ex){MessageBox.Show(this,"生成失败："+ex.Message);}}
             }},true);
-            Action(bar,"清空全部",delegate {if(ConfirmAction("清空流程","清空全部动作？（生成选项保持不变）")){autoSteps.Clear();show();}},false);
+            var optionsToggle=AutomationButton(bar,"生成选项",AutomationIcon.None,delegate {
+                details.Visible=!details.Visible;
+                if(details.Visible) details.SelectedTab=settingsTab;
+            },false);
+            optionsToggle.Name="automationOptionsToggle";
+            var moreToggle=AutomationButton(bar,"更多操作",AutomationIcon.None,delegate {moreBar.Visible=!moreBar.Visible;},false);
+            moreToggle.Name="automationMoreToggle";
+            AutomationButton(moreBar,"流程预览",AutomationIcon.None,delegate {
+                bool alreadyShowing=details.Visible && details.SelectedTab==previewTab;
+                details.Visible=!alreadyShowing;
+                if(details.Visible) details.SelectedTab=previewTab;
+            },false);
+            AutomationButton(moreBar,"清空全部",AutomationIcon.None,delegate {if(ConfirmAction("清空流程","清空全部动作？（生成选项保持不变）")){autoSteps.Clear();show();}},false);
             steps.CellDoubleClick+=delegate(object sender,DataGridViewCellEventArgs e){if(e.RowIndex>=0 && e.ColumnIndex!=0){editSelected();}};
+            if(addressTrial){
+                moreBar.Visible=true;
+                AutomationButton(moreBar,"按主机名设 IP",AutomationIcon.None,delegate {
+                    var action=EditProvisioning(null,false,null,null);
+                    if(action!=null){autoSteps.Add(action);show();SelectAutoStepRow(steps,autoSteps.Count-1);}
+                },false).Width=128;
+                AutomationButton(moreBar,"按 MAC 分配",AutomationIcon.None,delegate {
+                    var action=EditProvisioning(null,true,null,null);
+                    if(action!=null){autoSteps.Add(action);show();SelectAutoStepRow(steps,autoSteps.Count-1);}
+                },false).Width=128;
+            }
             show();
         }
         private void SelectAutoStepRow(DataGridView grid,int index)
         {
             if(index<0 || index>=grid.Rows.Count)return;
             grid.ClearSelection();
-            grid.CurrentCell=grid.Rows[index].Cells[1];
+            grid.CurrentCell=grid.Rows[index].Cells["action"];
             grid.Rows[index].Selected=true;
             try { grid.FirstDisplayedScrollingRowIndex=index; } catch(InvalidOperationException) { }
         }
         private Func<Point> mousePositionReader=MouseCoordinateService.CurrentPhysicalPosition;
         private Action<Point> mousePositionMover=MouseCoordinateService.MovePhysicalPosition;
-        private List<AutoStep> EditStep(AutoStep current){return EditStepBlock(current,new List<AutoStep>(),new List<AutoStep>(),true,false);}
+        private List<AutoStep> EditStep(AutoStep current)
+        {
+            if(current!=null && AddressProvisioning.IsAction(current.Type)){
+                var configured=EditProvisioning(current,current.Type==AddressProvisioning.ByMac,null,null);
+                return configured==null?null:new List<AutoStep>{configured};
+            }
+            return EditStepBlock(current,new List<AutoStep>(),new List<AutoStep>(),true,false);
+        }
         private List<AutoStep> EditStepBlock(AutoStep current,List<AutoStep> yes,List<AutoStep> no,bool includeElse,bool branchOnly)
         {
             using(Form f=NewDialog(current==null?"添加自动化动作":"编辑自动化动作",730,458))
@@ -300,6 +349,7 @@ namespace WinForms
                 type.SelectedIndexChanged+=delegate {guide.Text=AutomationService.Guide(type.Text);};
                 Button selectService=FormButton("选择服务（读取本机列表）",170,274,300,delegate{string selected=PickAutomationService(f);if(selected!=null)a.Text=selected;});selectService.Name="selectAutomationService";
                 Button browse=FormButton("选择 EXE/BAT 文件（自动补全路径）",170,274,300,delegate {
+                    if(type.Text==AutomationService.OpenFolder){string selected=PickAutomationFolder(f);if(selected!=null)a.Text=selected;return;}
                     if(AutomationService.IsDirectoryDeleteAction(type.Text)){string selected=PickAutomationDirectoryDelete(f);if(selected!=null)a.Text=selected;return;}
                     if(type.Text=="重命名文件"||type.Text=="重命名文件夹"){string selected=PickAutomationRename(f,type.Text=="重命名文件夹");if(selected!=null)a.Text=selected;return;}
                     if(ApplicationTrafficService.IsAction(type.Text)){string selected=PickAutomationTrafficFile(f);if(selected!=null)a.Text=selected;return;}
@@ -336,6 +386,10 @@ namespace WinForms
                     string recorded=KeyCaptureDialog.Capture(f);
                     if(!String.IsNullOrWhiteSpace(recorded)) a.Text=recorded;
                 });
+                Button chooseKey=FormButton("从列表选键",370,274,170,delegate {
+                    string chosen=KeyCaptureDialog.Choose(f);
+                    if(chosen!=null) a.Text=chosen;
+                });
                 Button selectWindow=FormButton("从已打开/最小化窗口选择",170,274,250,delegate {
                     WindowCatalogItem selected=WindowCatalog.Pick(f);
                     if(selected!=null){a.Text=selected.Title;b.Text=selected.ProcessName;}
@@ -358,7 +412,7 @@ namespace WinForms
                     if(captureTimer.Enabled){captureState.Text="请等待坐标操作完成后再保存。";return;}
                     if(type.SelectedItem==null){MessageBox.Show(f,"请选择动作类型。");return;}
                     if(AutomationService.IsDirectoryDeleteAction(type.Text)){
-                        try{string full=AutomationService.CheckDirectoryDeletePath(a.Text);string message=(type.Text==AutomationService.DeleteDirectory?"将删除文件夹本身及其全部内容：":"将删除文件夹中的全部文件和子文件夹，并保留该文件夹：")+"\r\n"+full+"\r\n\r\n包括隐藏项，不进入回收站，已删除内容无法恢复。此处仅添加动作，实际删除发生在运行BAT时。确认添加？";
+                        try{string full=AutomationService.CheckDirectoryDeletePath(a.Text);string message=(type.Text==AutomationService.DeleteDirectory?"将删除文件夹本身及其全部内容：":"将清除普通文件和子文件夹，保留所选文件夹与根层 desktop.ini：")+"\r\n"+full+"\r\n\r\n包括隐藏项，不进入回收站，已删除内容无法恢复。此处仅添加动作，实际删除发生在运行BAT时。确认添加？";
                             bool accepted=automationDirectoryDeleteConfirmation!=null?automationDirectoryDeleteConfirmation(type.Text,full):MessageBox.Show(f,message,"确认添加目录清理动作",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;if(!accepted)return;a.Text=full;
                         }catch(Exception ex){conditionError.Text=ex.Message;return;}
                     }
@@ -393,20 +447,26 @@ namespace WinForms
                         if(MessageBox.Show(f,"此动作执行时会永久清空 BAT 运行账户在所有驱动器的回收站。确定添加吗？",
                             "确认清空回收站动作",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
                     }
+                    if(AddressProvisioning.IsAction(type.Text)){
+                        if((yes.Count+no.Count)>0 && MessageBox.Show(f,"改为普通动作会移除当前条件的两个分支，是否继续？","更改动作类型",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                        var configured=EditProvisioning(current!=null && current.Type==type.Text?current:null,type.Text==AddressProvisioning.ByMac,null,null);
+                        if(configured==null) return;
+                        result=new List<AutoStep>{configured};f.DialogResult=DialogResult.OK;return;
+                    }
                     var edited=new AutoStep{Type=type.Text,A=type.Text=="清空当前用户回收站"?"":a.Text,B=(type.Text=="清空当前用户回收站"||AutomationService.IsDirectoryDeleteAction(type.Text))?"":type.Text=="删除桌面指定文件"?desktopScope.Text:type.Text=="结束进程"?processEndMode.Text:b.Text,C=AutomationService.IsDirectoryDeleteAction(type.Text)||type.Text=="清空当前用户回收站"||type.Text=="删除桌面指定文件"||type.Text=="停止服务"||type.Text=="重命名文件"||type.Text=="重命名文件夹"?"":c.Text};
-                    try{AutomationService.CheckStopAction(edited);AutomationService.CheckRenameAction(edited);AutomationService.CheckDirectoryDeleteAction(edited);ApplicationTrafficService.Check(edited);if(edited.Type=="随机设置 IPv4"){var config=AutomationService.RandomIpv4(edited.A,edited.B,edited.C+"|"+ipMode.Text);edited.A=config.Nic;edited.B=config.Network;edited.C=config.Gateway+"|"+(config.Finish?"结束脚本":"继续流程");}if(edited.Type=="随机等待"){var bounds=AutomationService.RandomWaitBounds(edited.A,edited.B);edited.A=bounds[0].ToString(System.Globalization.CultureInfo.InvariantCulture);edited.B=bounds[1].ToString(System.Globalization.CultureInfo.InvariantCulture);edited.C="";}if(AutomationBlockService.IsCondition(edited.Type)){edited.C="";if(edited.Type!="如果系统版本")edited.B="";edited.A=(edited.A??"").Trim();edited.B=(edited.B??"").Trim();if(yes.Count+no.Count==0)throw new ArgumentException("请至少在一个分支添加动作；无需执行的分支可留空。");result=AutomationBlockService.Compose(edited,yes,no,includeElse);}else{if(yes.Count+no.Count>0&&MessageBox.Show(f,"改为普通动作会移除当前条件的两个分支，是否继续？","更改动作类型",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;result=new List<AutoStep>{edited};}}catch(Exception ex){conditionError.Text=ex.Message;return;}
+                    try{if(edited.Type==AutomationService.OpenFolder){edited.A=AutomationService.CheckOpenFolder(edited.A);edited.B=edited.C="";}if(edited.Type=="按键/组合键"){AutomationKeyboard.Parse(edited.A);edited.B=edited.C="";}AutomationService.CheckStopAction(edited);AutomationService.CheckRenameAction(edited);AutomationService.CheckDirectoryDeleteAction(edited);ApplicationTrafficService.Check(edited);if(edited.Type=="随机设置 IPv4"){var config=AutomationService.RandomIpv4(edited.A,edited.B,edited.C+"|"+ipMode.Text);edited.A=config.Nic;edited.B=config.Network;edited.C=config.Gateway+"|"+(config.Finish?"结束脚本":"继续流程");}if(edited.Type=="随机等待"){var bounds=AutomationService.RandomWaitBounds(edited.A,edited.B);edited.A=bounds[0].ToString(System.Globalization.CultureInfo.InvariantCulture);edited.B=bounds[1].ToString(System.Globalization.CultureInfo.InvariantCulture);edited.C="";}if(AutomationBlockService.IsCondition(edited.Type)){edited.C="";if(edited.Type!="如果系统版本")edited.B="";edited.A=(edited.A??"").Trim();edited.B=(edited.B??"").Trim();if(yes.Count+no.Count==0)throw new ArgumentException("请至少在一个分支添加动作；无需执行的分支可留空。");result=AutomationBlockService.Compose(edited,yes,no,includeElse);}else{if(yes.Count+no.Count>0&&MessageBox.Show(f,"改为普通动作会移除当前条件的两个分支，是否继续？","更改动作类型",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;result=new List<AutoStep>{edited};}}catch(Exception ex){conditionError.Text=ex.Message;return;}
                     f.DialogResult=DialogResult.OK;f.Close();
                 });
                 f.Controls.AddRange(new Control[]{FormLabel("动作类型",25,23,130),type,parameterALabel,a,
-                    parameterBLabel,b,desktopScope,parameterCLabel,c,ipModeLabel,ipMode,guide,browse,selectService,processEndMode,capture,testMove,captureState,recordKey,selectWindow,delayShortcuts,branchArea,conditionError,save});
+                    parameterBLabel,b,desktopScope,parameterCLabel,c,ipModeLabel,ipMode,guide,browse,selectService,processEndMode,capture,testMove,captureState,recordKey,chooseKey,selectWindow,delayShortcuts,branchArea,conditionError,save});
                 // 只有『运行程序』需要文件浏览；坐标捕获主要用于『移动鼠标』。
                 Action refreshActionOptions=delegate {
                     selectService.Visible=type.Text=="停止服务";processEndMode.Visible=type.Text=="结束进程";
-                    browse.Visible=AutomationService.IsDirectoryDeleteAction(type.Text)||ApplicationTrafficService.IsAction(type.Text)||type.Text=="重命名文件"||type.Text=="重命名文件夹"||type.Text=="结束进程" || type.Text=="运行程序" || type.Text=="运行程序并等待" || type.Text=="如果文件存在" || type.Text=="检查文件存在" || type.Text=="删除指定路径文件";
-                    browse.Text=AutomationService.IsDirectoryDeleteAction(type.Text)?"选择要清理 / 删除的文件夹":ApplicationTrafficService.IsAction(type.Text)?"选择应用EXE（完整路径）":type.Text=="重命名文件"?"选择要重命名的文件":type.Text=="重命名文件夹"?"选择要重命名的文件夹":type.Text=="结束进程"?"选择程序文件（自动填写进程名）":type.Text=="删除指定路径文件"?"浏览选择要删除的文件":type.Text=="如果文件存在"?"浏览选择要判断的文件":type.Text=="检查文件存在"?"浏览选择要检查的文件":"选择 EXE/BAT 文件（自动补全路径）";
+                    browse.Visible=type.Text==AutomationService.OpenFolder||AutomationService.IsDirectoryDeleteAction(type.Text)||ApplicationTrafficService.IsAction(type.Text)||type.Text=="重命名文件"||type.Text=="重命名文件夹"||type.Text=="结束进程" || type.Text=="运行程序" || type.Text=="运行程序并等待" || type.Text=="如果文件存在" || type.Text=="检查文件存在" || type.Text=="删除指定路径文件";
+                    browse.Text=type.Text==AutomationService.OpenFolder?"选择要打开的文件夹":AutomationService.IsDirectoryDeleteAction(type.Text)?"选择要清理 / 删除的文件夹":ApplicationTrafficService.IsAction(type.Text)?"选择应用EXE（完整路径）":type.Text=="重命名文件"?"选择要重命名的文件":type.Text=="重命名文件夹"?"选择要重命名的文件夹":type.Text=="结束进程"?"选择程序文件（自动填写进程名）":type.Text=="删除指定路径文件"?"浏览选择要删除的文件":type.Text=="如果文件存在"?"浏览选择要判断的文件":type.Text=="检查文件存在"?"浏览选择要检查的文件":"选择 EXE/BAT 文件（自动补全路径）";
                     bool mouseAction=type.Text=="移动鼠标";capture.Visible=mouseAction;testMove.Visible=mouseAction;captureState.Visible=mouseAction;
                     if(!mouseAction){stopCapture();captureState.Text="坐标使用屏幕物理像素，支持副屏负坐标；捕获后可测试移动核对。";}
-                    recordKey.Visible=type.Text=="按键/组合键";
+                    recordKey.Visible=chooseKey.Visible=type.Text=="按键/组合键";
                     selectWindow.Visible=type.Text=="激活窗口";
                     delayShortcuts.Visible=type.Text=="等待毫秒";
                     bool desktopAction=type.Text=="删除桌面指定文件";
@@ -419,12 +479,23 @@ namespace WinForms
                     parameterALabel.Text=desktopAction?"准确文件名":type.Text=="删除指定路径文件"?"文件完整路径":"参数 1";
                     parameterBLabel.Text=desktopAction?"桌面范围":"参数 2";
                     if(type.Text=="删除指定路径文件"){b.Visible=false;c.Visible=false;parameterBLabel.Visible=false;parameterCLabel.Visible=false;}else{parameterBLabel.Visible=!noParameters;}
-                    bool condition=AutomationBlockService.IsCondition(type.Text),random=type.Text=="随机等待",randomIp=type.Text=="随机设置 IPv4";branchArea.Visible=condition;conditionError.Visible=AutomationService.IsDirectoryDeleteAction(type.Text)||ApplicationTrafficService.IsAction(type.Text)||condition||random||randomIp||type.Text=="停止服务"||type.Text=="结束进程"||type.Text=="重命名文件"||type.Text=="重命名文件夹";ipMode.Visible=ipModeLabel.Visible=randomIp;parameterCLabel.Text="参数 3";c.AccessibleName="参数 3";conditionError.Text="";
+                    bool condition=AutomationBlockService.IsCondition(type.Text),random=type.Text=="随机等待",randomIp=type.Text=="随机设置 IPv4";branchArea.Visible=condition;conditionError.Visible=type.Text==AutomationService.OpenFolder||type.Text=="按键/组合键"||AutomationService.IsDirectoryDeleteAction(type.Text)||ApplicationTrafficService.IsAction(type.Text)||condition||random||randomIp||type.Text=="停止服务"||type.Text=="结束进程"||type.Text=="重命名文件"||type.Text=="重命名文件夹";ipMode.Visible=ipModeLabel.Visible=randomIp;parameterCLabel.Text="参数 3";c.AccessibleName="参数 3";conditionError.Text="";
                     f.MinimumSize=Size.Empty;f.MaximumSize=Size.Empty;f.ClientSize=condition?new Size(1000,620):new Size(730,458);f.MinimumSize=f.Size;f.MaximumSize=f.Size;save.Left=condition?780:505;save.Top=condition?566:389;guide.Top=condition?(type.Text=="如果系统版本"?170:122):216;browse.Top=condition?180:274;branchArea.Top=228;conditionError.Top=condition?522:340;conditionError.Width=condition?950:675;
                     guide.Height=randomIp?72:48;if(randomIp){guide.Top=253;parameterALabel.Text="网卡名称";parameterBLabel.Text="地址段 / CIDR";parameterCLabel.Text="IPv4 网关";a.AccessibleName=parameterALabel.Text;b.AccessibleName=parameterBLabel.Text;c.AccessibleName=parameterCLabel.Text;if(!randomIpInitialized){randomIpInitialized=true;a.Text="自动有线";b.Text="192.168.1.0/24";c.Text="192.168.1.254";ipMode.SelectedIndex=0;}}
                     if(condition){parameterALabel.Text=type.Text=="如果文件存在"?"文件完整路径":type.Text=="如果网络可达"?"目标 IP / 主机名":"Build 下限";parameterBLabel.Text="Build 上限（可空）";b.Visible=parameterBLabel.Visible=type.Text=="如果系统版本";c.Visible=parameterCLabel.Visible=false;a.AccessibleName=parameterALabel.Text;b.AccessibleName=parameterBLabel.Text;guide.Text=type.Text=="如果网络可达"?"填写一个 IP 或主机名，例如 192.168.1.1。Ping 有回应执行左栏，无回应执行右栏；禁止 Ping 时也可能无回应。":type.Text=="如果文件存在"?"选择完整文件路径。文件存在执行左栏，不存在执行右栏；不需要执行的分支可以留空。":"填写 Windows Build 范围，例如下限 22000、上限 26100。范围内执行左栏，范围外执行右栏。";}
                     else if(random){parameterALabel.Text="最短等待（秒）";parameterBLabel.Text="最长等待（秒）";a.AccessibleName=parameterALabel.Text;b.AccessibleName=parameterBLabel.Text;c.Visible=parameterCLabel.Visible=false;if(!randomInitialized){randomInitialized=true;a.Text="1";b.Text="20";c.Text="";}}
                     else if(!randomIp){a.AccessibleName="参数 1";b.AccessibleName="参数 2";}
+                    if(AddressProvisioning.IsAction(type.Text)){
+                        a.Visible=parameterALabel.Visible=b.Visible=parameterBLabel.Visible=c.Visible=parameterCLabel.Visible=false;
+                        save.Text="配置与预览";
+                        guide.Top=92;guide.Height=65;
+                    }else save.Text="确定添加 / 保存";
+                    if(type.Text==AutomationService.OpenFolder || type.Text=="按键/组合键"){
+                        parameterALabel.Text=type.Text==AutomationService.OpenFolder?"文件夹完整路径":"按键 / 组合键";
+                        a.AccessibleName=parameterALabel.Text;
+                        b.Visible=c.Visible=parameterBLabel.Visible=parameterCLabel.Visible=false;
+                        guide.Top=166;
+                    }
                     if(AutomationService.IsDirectoryDeleteAction(type.Text)){if(!directoryDeleteInitialized.Contains(type.Text)){directoryDeleteInitialized.Add(type.Text);a.Text="";b.Text="";c.Text="";}parameterALabel.Text="文件夹完整路径";a.AccessibleName="待清理文件夹完整路径";b.Visible=c.Visible=parameterBLabel.Visible=parameterCLabel.Visible=false;guide.Height=78;guide.Top=190;}
                     if(type.Text=="重命名文件"||type.Text=="重命名文件夹"){if((type.Text=="重命名文件"&&!renameFileInitialized)||(type.Text=="重命名文件夹"&&!renameFolderInitialized)){if(type.Text=="重命名文件")renameFileInitialized=true;else renameFolderInitialized=true;a.Text="";b.Text="";c.Text="";}parameterALabel.Text=type.Text=="重命名文件"?"文件完整路径":"文件夹完整路径";parameterBLabel.Text=type.Text=="重命名文件"?"新名称（含后缀）":"新文件夹名称";a.AccessibleName=parameterALabel.Text;b.AccessibleName=parameterBLabel.Text;c.Visible=parameterCLabel.Visible=false;guide.Height=68;guide.Top=202;}
                     if(ApplicationTrafficService.IsAction(type.Text)){if(!trafficActionInitialized.Contains(type.Text)){trafficActionInitialized.Add(type.Text);a.Text="";b.Text=type.Text==ApplicationTrafficService.Limit?"10":"";c.Text="";}parameterALabel.Text="应用EXE完整路径";parameterBLabel.Text="上传上限（Mb/s）";a.AccessibleName=parameterALabel.Text;b.AccessibleName=parameterBLabel.Text;b.Visible=parameterBLabel.Visible=type.Text==ApplicationTrafficService.Limit;c.Visible=parameterCLabel.Visible=false;guide.Height=68;guide.Top=202;}

@@ -29,7 +29,7 @@ namespace WinForms
 
     public static partial class AutomationService
     {
-        public static readonly string[] Types = { "运行程序", "等待毫秒", "随机等待", "等待窗口", "激活窗口", "移动鼠标", "鼠标左击", "鼠标双击", "鼠标右击", "按键/组合键", "输入文字", "滚轮", "设置 DNS", "设置默认网关", "设置静态 IPv4", "随机设置 IPv4", "IP及DNS切换 DHCP", "删除指定路径文件", ClearDirectoryContents, DeleteDirectory, "清空当前用户回收站", "格式化指定卷", "如果文件存在", "如果网络可达", "如果系统版本", "否则", "结束条件", "重试开始", "重试结束", "运行程序并等待", "检查文件存在", "停止服务", "结束进程", "重命名文件", "重命名文件夹", "禁止应用联网", "恢复应用联网", "限制应用上传", "取消应用上传限速", "WFP禁止应用联网", "WFP恢复应用联网" };
+        public static readonly string[] Types = { "运行程序", OpenFolder, "等待毫秒", "随机等待", "等待窗口", "激活窗口", "移动鼠标", "鼠标左击", "鼠标双击", "鼠标右击", "按键/组合键", "输入文字", "滚轮", "设置 DNS", "设置默认网关", "设置静态 IPv4", "随机设置 IPv4", AddressProvisioning.ByHostname, AddressProvisioning.ByMac, "IP及DNS切换 DHCP", "删除指定路径文件", ClearDirectoryContents, DeleteDirectory, "清空当前用户回收站", "格式化指定卷", "如果文件存在", "如果网络可达", "如果系统版本", "否则", "结束条件", "重试开始", "重试结束", "运行程序并等待", "检查文件存在", "停止服务", "结束进程", "重命名文件", "重命名文件夹", "禁止应用联网", "恢复应用联网", "限制应用上传", "取消应用上传限速", "WFP禁止应用联网", "WFP恢复应用联网" };
         public static string Guide(string type)
         {
             switch(type)
@@ -53,21 +53,24 @@ namespace WinForms
                 case "重试结束": return "闭合最近的重试块；格式化/删除动作不能放入重试块。";
                 case "运行程序并等待": return "参数1=程序完整路径；参数2=参数（可空）；参数3=超时秒（1-86400，默认60）；非零退出码或超时视为失败。";
                 case "检查文件存在": return "参数1=完整文件路径；文件不存在即失败，可结合重试块使用。";
+                case OpenFolder: return "选择或填写本地或 UNC 文件夹的完整路径。运行时用 Windows 打开该目录。";
                 case "运行程序": return "参数1=程序完整路径；参数2=启动参数（可空）；参数3=工作目录（可空）";
                 case "随机等待": return "填写最短和最长等待秒数（0–3600 的整数，含上下限），每次执行时重新随机抽取，允许重复；例如 1 到 20 秒。";
                 case "等待毫秒": return "参数1=毫秒，可点击下方 1/2/3/4/5/10 秒快捷按钮，也支持手动填写例如 1500。";
                 case "等待窗口": return "参数1=窗口标题关键词；参数2=超时秒数（1–120，默认120）。超时终止后续动作并按末尾删除选项清理 BAT。仅等待，不会激活窗口；按回车前请再加『激活窗口』动作。";
                 case "激活窗口": return "参数1=窗口标题（可用『选择窗口』自动填写）；参数2=目标进程名（可空，推荐填写，可减少同名误选）。执行时尝试恢复最小化并激活窗口。";
                 case "移动鼠标": return "参数1=X 坐标；参数2=Y 坐标，支持多屏负坐标";
-                case "按键/组合键": return "参数1=TAB、SPACE、ENTER（回车）、ESC、F1-F12、CTRL+C、ALT+TAB、WIN+R 等";
+                case "按键/组合键": return "参数1=TAB、SPACE、ENTER（回车）、ESC、F1–F24、NUMPAD0–9、标点及媒体键。加号键填 PLUS";
                 case "输入文字": return "参数1=要输入的文本，支持中文；发送至当前焦点窗口。传统兼容模式使用临时剪贴板粘贴，尽量恢复旧内容。";
                 case "滚轮": return "参数1=滚动档数，正向上、负向下";
                 case "设置 DNS": return "参数1=网卡名称或 自动有线/自动无线；参数2=首选DNS或 自动；参数3=备用DNS（可空）。需要管理员。";
                 case "设置默认网关": return "参数1=网卡名称或 自动有线/自动无线；参数2=新的IPv4网关；参数3=路由跃点数（默认25）。要求静态IPv4。";
+                case AddressProvisioning.ByHostname: return "v0.6.13 待试用。填写前三段、掩码和网关，IP 末段取运行电脑主机名最后三位。";
+                case AddressProvisioning.ByMac: return "v0.6.13 待试用。按 MAC 升序预览，目标电脑只应用自己对应的主机名和 IP。";
                 case "随机设置 IPv4": return "指定网卡、网段/CIDR和网关；末段从 1–99、101–253 随机抽取，排除网关与其他网卡地址。设置后观察 10 秒，冲突换号；仅代表当时未检测到，不保证离线设备无重复。需要管理员。";
                 case "设置静态 IPv4": return "参数1=网卡名称或 自动有线/自动无线；参数2=IPv4地址；参数3=子网掩码|网关，例如 255.255.255.0|192.168.1.1。";
                 case "IP及DNS切换 DHCP": return "参数1=网卡名称或 自动有线/自动无线；参数2/3留空。将IP和DNS都改为自动获取。";
-                case ClearDirectoryContents: return "v0.6.12 待试用：选择完整文件夹路径，递归删除其全部文件、子文件夹（含隐藏项），保留所选文件夹。不进回收站；系统/根目录及当前BAT父目录受保护，遇链接或失败会停止，不写运行日志。参数2/3留空。";
+                case ClearDirectoryContents: return "v0.6.12 待试用：选择完整文件夹路径，清除其他文件与子目录（含隐藏项），保留所选目录和根层 desktop.ini。不进回收站；系统/根目录及当前BAT父目录受保护，遇链接或失败会停止，不写运行日志。参数2/3留空。";
                 case DeleteDirectory: return "v0.6.12 待试用：删除所选普通文件夹及其全部内容（含隐藏项）。不进回收站、不可恢复；不清理磁盘根/系统目录，不跟随链接，不自动接管权限。参数2/3留空。";
                 case "删除指定路径文件": return "参数1=选择或填写文件的完整绝对路径（支持本地盘/UNC），参数2/3留空；只删除一个文件，不删除目录或匹配通配符，不进入回收站。";
                 case "清空当前用户回收站": return "无需参数。永久清除 BAT 实际运行账户在所有驱动器的回收站内容；以其他管理员账户提权时会清理该管理员的回收站。";
@@ -254,25 +257,7 @@ namespace WinForms
         }
         private static string KeyCodes(string text)
         {
-            Dictionary<string,int> m = new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase) {
-                {"CTRL",17},{"CONTROL",17},{"ALT",18},{"SHIFT",16},{"WIN",91},{"WINDOWS",91},
-                {"TAB",9},{"制表",9},{"SPACE",32},{"空格",32},{"ENTER",13},{"RETURN",13},{"回车",13},{"ESC",27},{"ESCAPE",27},{"退出",27},
-                {"UP",38},{"DOWN",40},{"LEFT",37},{"RIGHT",39},{"BACKSPACE",8},{"DELETE",46},{"HOME",36},{"END",35},
-                {"PAGEUP",33},{"PAGEDOWN",34},{"INSERT",45},
-                {"NUMPAD0",96},{"NUMPAD1",97},{"NUMPAD2",98},{"NUMPAD3",99},{"NUMPAD4",100},
-                {"NUMPAD5",101},{"NUMPAD6",102},{"NUMPAD7",103},{"NUMPAD8",104},{"NUMPAD9",105}
-            };
-            List<int> codes = new List<int>();
-            foreach (string item in (text ?? "").ToUpperInvariant().Split('+'))
-            {
-                string s = item.Trim(); int v;
-                if (m.TryGetValue(s, out v)) codes.Add(v);
-                else if (s.Length == 1 && ((s[0] >= 'A' && s[0] <= 'Z') || (s[0] >= '0' && s[0] <= '9'))) codes.Add((int)s[0]);
-                else if (s.StartsWith("F") && Int32.TryParse(s.Substring(1), out v) && v>=1 && v<=12) codes.Add(111+v);
-                else throw new ArgumentException("不支持的键盘按键：" + s);
-            }
-            if (codes.Count == 0) throw new ArgumentException("未提供按键。");
-            return "[System.UInt16[]]@(" + String.Join(",", codes) + ")";
+            return "[System.UInt16[]]@(" + String.Join(",",AutomationKeyboard.Parse(text)) + ")";
         }
         private static string WinApiBridge = @"
 using System;
@@ -287,7 +272,8 @@ public static class ITAutomationInput {
  [DllImport(""user32.dll"")] private static extern uint SendInput(uint n, INPUT[] p, int size);
  private static void Send(INPUT i) { var a=new INPUT[]{i}; if(SendInput(1,a,Marshal.SizeOf(typeof(INPUT)))!=1) throw new Exception(""SendInput was blocked or failed""); }
  public static void Mouse(uint flags, int data) { var i=new INPUT(); i.type=0; i.U.mi=new MOUSEINPUT(); i.U.mi.dwFlags=flags; i.U.mi.mouseData=(uint)data; Send(i); }
- public static void Key(ushort vk, bool down) { var i=new INPUT(); i.type=1; i.U.ki=new KEYBDINPUT(); i.U.ki.vk=vk; i.U.ki.flags=down?0u:2u; Send(i); }
+ " + AutomationKeyboard.ExtendedBridge + @"
+ public static void Key(ushort vk, bool down) { var i=new INPUT(); i.type=1; i.U.ki=new KEYBDINPUT(); i.U.ki.vk=vk; i.U.ki.flags=Extended(vk)|(down?0u:2u); Send(i); }
  public static void Hotkey(ushort[] keys) { for(int k=0;k<keys.Length;k++) Key(keys[k],true); for(int k=keys.Length-1;k>=0;k--) Key(keys[k],false); }
  public static void Text(string value) { foreach(char c in value) { var i=new INPUT(); i.type=1; i.U.ki=new KEYBDINPUT(); i.U.ki.scan=(ushort)c; i.U.ki.flags=4; Send(i); i.U.ki.flags=6; Send(i); } }
 } ";
@@ -300,7 +286,8 @@ public static class ITAutomationLegacy {
  [DllImport(""user32.dll"")] private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
  [DllImport(""user32.dll"")] private static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
  public static void Mouse(uint flags, int data) { mouse_event(flags, 0, 0, unchecked((uint)data), UIntPtr.Zero); }
- public static void Key(byte vk, bool down) { keybd_event(vk, 0, down?0u:2u, UIntPtr.Zero); }
+ " + AutomationKeyboard.ExtendedBridge + @"
+ public static void Key(byte vk, bool down) { keybd_event(vk, 0, Extended(vk)|(down?0u:2u), UIntPtr.Zero); }
  public static void Hotkey(ushort[] keys) {
   for(int k=0;k<keys.Length;k++) { if(keys[k]>255) throw new ArgumentException(""VK out of range""); Key((byte)keys[k],true); }
   for(int k=keys.Length-1;k>=0;k--) Key((byte)keys[k],false);
@@ -543,14 +530,16 @@ function Invoke-ITBoundedCheck([string]$label, [scriptblock]$test, [int]$seconds
             // Network steps use Windows built-in PowerShell NetTCPIP/DnsClient cmdlets.
             // Fail closed if an auto selector has zero or multiple physical matches.
             bool hasNetwork = steps.Exists(delegate(AutoStep x){return x.Type=="设置 DNS"||x.Type=="设置默认网关"||x.Type=="设置静态 IPv4"||x.Type=="随机设置 IPv4"||x.Type=="IP及DNS切换 DHCP";});
-            if(hasNetwork)
+            bool hasProvisioning=steps.Exists(x=>AddressProvisioning.IsAction(x.Type));
+            if(hasNetwork||hasProvisioning)
             {
                 b.AppendLine(@"function Assert-Admin { $id=[Security.Principal.WindowsIdentity]::GetCurrent(); $p=New-Object Security.Principal.WindowsPrincipal($id); if(-not $p.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){throw '网络配置需要管理员权限，请右键以管理员身份运行 BAT。'} }");
                 b.AppendLine(@"function Target-Nic([string]$name) { if($name -ne '自动有线' -and $name -ne '自动无线') { $n=Get-NetAdapter -Name $name -ErrorAction Stop; if($n.Status -eq 'Disabled'){throw '目标网卡已禁用'}; return $n.Name }; $all=@(Get-NetAdapter -Physical -ErrorAction Stop | Where-Object {$_.Status -ne 'Disabled'}); $list=@($all|Where-Object { $wifi=($_.NdisPhysicalMedium -eq 9) -or ($_.InterfaceDescription -match 'Wireless|Wi-Fi|WLAN|802\.11'); if($name -eq '自动无线'){$wifi}else{-not $wifi} }); if($list.Count -ne 1){throw ('自动筛选网卡结果为 '+$list.Count+' 个，未执行修改。请改填明确的网卡名称。')}; return $list[0].Name }");
                 b.AppendLine(@"function Backup-Net { $root=[IO.Path]::GetDirectoryName($env:IT_TOOLKIT_BAT); if([string]::IsNullOrEmpty($root)){throw '无法确定 BAT 所在目录，未修改网络配置'}; $folder=Join-Path (Join-Path $root 'Backups') 'Network'; [void][IO.Directory]::CreateDirectory($folder); $file=Join-Path $folder ('WinForms_IPV4_Before_'+$env:COMPUTERNAME+'_'+(Get-Date -Format yyyyMMdd_HHmmss_fff)+'_'+[guid]::NewGuid().ToString('N')+'.txt'); $dump=& netsh.exe interface ipv4 dump; if($LASTEXITCODE -ne 0){throw '读取原网络配置失败，未修改网络配置'}; @('# 网络恢复备份，不是运行日志','# 主机名='+[Environment]::MachineName,'# 时间='+[DateTimeOffset]::Now.ToString('o'))+@($dump) | Out-File -LiteralPath $file -Encoding Unicode -ErrorAction Stop; Write-Host ('旧IPv4配置备份：'+$file) }");
                 b.AppendLine("Assert-Admin");
-                b.AppendLine("foreach($itRequired in @('Get-NetAdapter','Get-NetIPInterface','Get-NetIPAddress','Get-NetIPConfiguration','Get-NetRoute','Get-NetNeighbor')){if(-not (Get-Command $itRequired -ErrorAction SilentlyContinue)){throw ('当前系统缺少 '+$itRequired+'；该网络自动化动作需要 Windows 8 / Server 2012 或更新系统。Win7/2008 R2 可使用工具箱的手动 IPv4 配置。')}}");
+                if(hasNetwork) b.AppendLine("foreach($itRequired in @('Get-NetAdapter','Get-NetIPInterface','Get-NetIPAddress','Get-NetIPConfiguration','Get-NetRoute','Get-NetNeighbor')){if(-not (Get-Command $itRequired -ErrorAction SilentlyContinue)){throw ('当前系统缺少 '+$itRequired+'；该网络自动化动作需要 Windows 8 / Server 2012 或更新系统。Win7/2008 R2 可使用工具箱的手动 IPv4 配置。')}}");
             }
+            if(hasProvisioning) b.AppendLine(AddressProvisioningScript);
             // BAT progress is console-only. The GUI audit helper is never embedded in exports.
             if(steps.Exists(delegate(AutoStep x){return x.Type=="随机设置 IPv4";}))b.AppendLine("function Write-ITNetworkEvent([string]$detail) { Write-Host $detail }");
             if(steps.Exists(delegate(AutoStep x){return x.Type=="随机设置 IPv4";}))b.AppendLine(RandomIpv4Helper);
@@ -625,6 +614,9 @@ function Invoke-ITBoundedCheck([string]$label, [scriptblock]$test, [int]$seconds
                         b.AppendLine("if(-not(Test-Path -LiteralPath "+P(FlowValue(s.A))+" -PathType Leaf)){throw '所需文件不存在'}");break;
                     case "运行程序并等待":
                         b.AppendLine("$itProc=Start-Process -FilePath "+P(FlowValue(s.A))+(String.IsNullOrWhiteSpace(s.B)?"":" -ArgumentList "+P(s.B))+" -PassThru -ErrorAction Stop; if(-not $itProc.WaitForExit("+(FlowInt(s.C,60,86400)*1000)+")){try{$itProc.Kill()}catch{};throw '程序执行超时，已尝试结束主进程'}; if($itProc.ExitCode -ne 0){throw ('程序返回失败码：'+$itProc.ExitCode)}");break;
+                    case OpenFolder:
+                        b.AppendLine("$folder=" + P(CheckOpenFolder(s.A)) + "; if(-not [IO.Directory]::Exists($folder)){throw ('文件夹不存在或无法访问：'+$folder)}; Invoke-Item -LiteralPath $folder -ErrorAction Stop");
+                        break;
                     case "运行程序":
                         if (String.IsNullOrWhiteSpace(s.A)) throw new ArgumentException("运行程序路径为空。");
                         string directory = String.IsNullOrWhiteSpace(s.C) ? System.IO.Path.GetDirectoryName(s.A) : s.C;
@@ -683,6 +675,8 @@ function Invoke-ITBoundedCheck([string]$label, [scriptblock]$test, [int]$seconds
                         b.AppendLine("Get-DnsClientServerAddress -InterfaceAlias $nic -AddressFamily IPv4 | Format-List | Out-String | Write-Host");
                         break;
                     }
+                    case AddressProvisioning.ByHostname: case AddressProvisioning.ByMac:
+                        b.AppendLine(AddressProvisioning.Emit(s,P)); break;
                     case "随机设置 IPv4":
                     {
                         var randomIp=RandomIpv4(s.A,s.B,s.C);b.AppendLine("$itRandomAddress=Invoke-RandomIPv4 "+P(randomIp.Nic)+" "+P(randomIp.Base)+" "+randomIp.Prefix+" "+P(randomIp.Gateway)+" ([int[]]@("+String.Join(",",Array.ConvertAll(randomIp.Hosts,delegate(int n){return n.ToString(System.Globalization.CultureInfo.InvariantCulture); }))+"))");

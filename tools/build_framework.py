@@ -64,6 +64,8 @@ def main():
                '-nologo', '-target:winexe', '-platform:anycpu', '-optimize+', '-codepage:65001', '-out:' + str(output)]
     manifest=project/'app.manifest'
     if manifest.is_file():command += ['-win32manifest:'+str(manifest)]
+    banner = project / 'Assets' / 'AutomationBanner.jpg'
+    command += ['-resource:' + str(banner) + ',WinForms.AutomationBanner.jpg']
     command += ['-r:' + str(refs / (name + '.dll')) for name in required]
     command += [str(path) for path in sorted((project / 'src').glob('*.cs'))]
     subprocess.run(command, env=env, check=True)

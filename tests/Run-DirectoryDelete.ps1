@@ -18,6 +18,34 @@ try{
  Invoke-ITDirectoryDelete $work $false
  Check ([IO.Directory]::Exists($work) -and @([IO.Directory]::EnumerateFileSystemEntries($work)).Count -eq 0) 'Clear removes nested, hidden and readonly content but retains selected directory'
  Check ([IO.File]::ReadAllText($outside) -eq 'outside sentinel') 'Clear preserves files outside the selected tree'
+ $ini=Join-Path $work 'desktop.ini'
+ $originalIni=[byte[]](255,254,65,0,13,0,10,0)
+ [IO.File]::WriteAllBytes($ini,$originalIni)
+ $iniAttrs=[IO.FileAttributes]::ReadOnly
+ if([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT){$iniAttrs=$iniAttrs -bor [IO.FileAttributes]::Hidden -bor [IO.FileAttributes]::System}
+ [IO.File]::SetAttributes($ini,$iniAttrs)
+ $initialIniAttributes=[IO.File]::GetAttributes($ini)
+ $originalDirAttributes=[IO.File]::GetAttributes($work)
+ $nestedIni=Join-Path $work 'child/desktop.ini';[void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($nestedIni));[IO.File]::WriteAllText($nestedIni,'ordinary nested file')
+ [IO.File]::WriteAllText((Join-Path $work 'ordinary.txt'),'ordinary')
+ Invoke-ITDirectoryDelete $work $false
+ Check (([Convert]::ToBase64String([IO.File]::ReadAllBytes($ini)) -eq [Convert]::ToBase64String($originalIni)) -and [IO.File]::GetAttributes($ini) -eq $initialIniAttributes -and [IO.File]::GetAttributes($work) -eq $originalDirAttributes) 'Root desktop.ini bytes and file/folder attributes are unchanged'
+ Check (@([IO.Directory]::EnumerateFileSystemEntries($work)).Count -eq 1 -and -not [IO.File]::Exists($nestedIni)) 'Ordinary content including nested desktop.ini is removed'
+ $repair=Join-Path $root 'confirmed-standard';$ordinary=Join-Path $root 'Downloads'
+ [void][IO.Directory]::CreateDirectory($repair);[void][IO.Directory]::CreateDirectory($ordinary)
+ $nativeKnownFolder=(Get-Command Get-ITDirectoryLocalization).ScriptBlock
+ function Get-ITDirectoryLocalization([string]$full){if($full -eq $repair){21798}else{0}}
+ Invoke-ITDirectoryDelete $repair $false;Invoke-ITDirectoryDelete $ordinary $false
+ $repaired=Join-Path $repair 'desktop.ini'
+ Check ([IO.File]::ReadAllText($repaired).Contains('shell32.dll,-21798') -and -not [IO.File]::Exists((Join-Path $ordinary 'desktop.ini'))) 'Missing localization is repaired only for an identified standard folder'
+ Set-Item Function:Get-ITDirectoryLocalization $nativeKnownFolder
+ if([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT){
+  $nativeDesktop=[Environment]::GetFolderPath([Environment+SpecialFolder]::DesktopDirectory)
+  if($nativeDesktop -and [IO.Path]::IsPathRooted($nativeDesktop) -and -not $nativeDesktop.StartsWith('\\\\')){
+   Check ((Get-ITDirectoryLocalization $nativeDesktop) -eq 21769) 'Windows Shell resolves actual current-user Desktop without modifying it'
+  }
+ }
+
  [IO.File]::WriteAllText((Join-Path $work 'again.txt'),'again');Invoke-ITDirectoryDelete $work $true
  Check (-not [IO.Directory]::Exists($work)) 'Delete removes the selected directory itself with its contents'
  $script:itAbortWorkflow=$false;Invoke-ITDirectoryDelete $work $true
