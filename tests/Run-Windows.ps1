@@ -105,7 +105,7 @@ try {
                         $result=$output.GetAwaiter().GetResult()+$errors.GetAwaiter().GetResult()
                         $code=$process.ExitCode
                     } finally { $process.Dispose() }
-                    if ($code -ne $expected -or (Test-Path -LiteralPath $fixture) -ne $locked -or $result.Contains('[WARNING]') -ne $locked -or -not $result.Contains('[INVOKED]') -or ($called -and -not $result.Contains('[CALLER RESUMED]')) -or $result.Contains('The batch file cannot be found')) { throw ('Visible cleanup failed, exit=' + $code + ', locked=' + $locked + ', fileStillExists=' + (Test-Path -LiteralPath $fixture) + ': ' + $result) }
+                    if ($code -ne $expected -or (Test-Path -LiteralPath $fixture) -ne $locked -or $result.Contains('[WARNING]') -ne $locked -or -not $result.Contains('[INVOKED]') -or ($called -and -not $result.Contains('[CALLER RESUMED]')) -or $result.Contains('The batch file cannot be found')) { throw ('Visible cleanup failed, exit=' + $code + ', locked=' + $locked + ', called=' + $called + ', fileStillExists=' + (Test-Path -LiteralPath $fixture) + ': ' + $result) }
                     Write-Output ('PASS visible cleanup with original exit code ' + $expected + ', locked=' + $locked + ', called=' + $called)
                 }
                 finally { if ($null -ne $held) { $held.Dispose() } }

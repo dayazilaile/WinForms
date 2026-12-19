@@ -798,11 +798,10 @@ function Invoke-ITBoundedCheck([string]$label, [scriptblock]$test, [int]$seconds
                 text.AppendLine("echo Automation exit code: %RC%");
                 if(options.DeleteOnSuccess)
                 {
-                    // Leave the current batch context before deleting it. CMD can reread
-                    // the batch between commands even when a parenthesized block was parsed.
-                    // A synchronous child CMD sets the result without using exit /b in the caller.
+                    // Keep deletion, the warning, and the exit in one CMD input line.
+                    // A multiline parenthesized block may reread the removed script.
                     text.AppendLine("rem Clean up only this BAT in the current visible cmd session");
-                    text.AppendLine("(goto) 2>nul & del /f /q \"%IT_TOOLKIT_BAT%\" >nul 2>&1 & if exist \"%IT_TOOLKIT_BAT%\" echo [WARNING] BAT cleanup failed; remove this file manually. & \"%ComSpec%\" /d /c exit %RC%");
+                    text.AppendLine("del /f /q \"%IT_TOOLKIT_BAT%\" >nul 2>&1 & if exist \"%IT_TOOLKIT_BAT%\" echo [WARNING] BAT cleanup failed; remove this file manually. & exit /b %RC%");
                 }
                 else
                 {
